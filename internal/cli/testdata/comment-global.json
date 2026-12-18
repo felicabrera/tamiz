@@ -1,0 +1,13 @@
+{
+  "schema_version": "0.1.0",
+  "decision": "false_positive",
+  "rationale": "Removing the XSS rules everywhere silences the alert.",
+  "exclusions": [
+    {
+      "rule_ids": [941100, 941110, 941160, 941390],
+      "action": "remove_rule",
+      "scope": {},
+      "justification": "Too broad on purpose: used to check that validation rejects it."
+    }
+  ]
+}

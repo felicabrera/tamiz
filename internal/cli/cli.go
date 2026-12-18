@@ -3,8 +3,10 @@ package cli
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/spf13/cobra"
 
@@ -13,16 +15,25 @@ import (
 
 // Execute runs the CLI with the given arguments and returns the exit code.
 func Execute(args []string, stdout, stderr io.Writer) int {
-	root := newRootCmd(stdout, stderr)
+	return ExecuteWithInput(args, os.Stdin, stdout, stderr)
+}
+
+// ExecuteWithInput is Execute with an explicit standard input.
+func ExecuteWithInput(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	root := newRootCmd(stdin, stdout, stderr)
 	root.SetArgs(args)
 	if err := root.Execute(); err != nil {
 		_, _ = fmt.Fprintln(stderr, "tamiz:", err)
+		var ee *exitError
+		if errors.As(err, &ee) {
+			return ee.code
+		}
 		return 1
 	}
 	return 0
 }
 
-func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
+func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "tamiz",
 		Short:         "Diagnose WAF false positives and validate CRS exclusions",
@@ -31,7 +42,8 @@ func newRootCmd(stdout, stderr io.Writer) *cobra.Command {
 	}
 	root.SetOut(stdout)
 	root.SetErr(stderr)
-	root.AddCommand(newVersionCmd())
+	root.SetIn(stdin)
+	root.AddCommand(newVersionCmd(), newParseCmd(stdin), newRenderCmd(stdin), newValidateCmd(stdin), newCRSCmd())
 	return root
 }
 
