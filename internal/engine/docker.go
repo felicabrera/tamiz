@@ -229,21 +229,19 @@ func (d *Docker) Load(ctx context.Context, loads []Load) ([]error, error) {
 	return errs, nil
 }
 
-// freshLog replaces an audit log with an empty file that both the host and
-// the web server user in the container can write. On Linux the old file may
-// belong to the container user with a restrictive mode, so it is replaced by
-// rename (which needs only write access to the slot directory, opened up by
-// the entrypoint) instead of truncated. The engine reopens the path on reload.
+// freshLog empties an audit log in place. The engines keep the file open
+// across reloads (libmodsecurity shares the handle by path), so the file must
+// keep its inode: it is truncated, never replaced. The entrypoints create it
+// writable by all, because on Linux the host user is not the web server user.
 func freshLog(file string) error {
-	tmp := file + ".new"
-	if err := os.WriteFile(tmp, nil, 0o666); err != nil {
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_TRUNC|oNoFollow, 0o666)
+	if errors.Is(err, os.ErrPermission) {
+		return fmt.Errorf("%w (the harness entrypoint makes it writable: restart the harness with make harness-up)", err)
+	}
+	if err != nil {
 		return err
 	}
-	// WriteFile is subject to the umask.
-	if err := os.Chmod(tmp, 0o666); err != nil { //nolint:gosec // the container user must append to it
-		return err
-	}
-	return os.Rename(tmp, file)
+	return f.Close()
 }
 
 func (d *Docker) resetLog(n int) {

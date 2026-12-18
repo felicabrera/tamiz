@@ -51,20 +51,41 @@ func TestIsFraming(t *testing.T) {
 	}
 }
 
-func TestFreshLogReplacesUnwritableFile(t *testing.T) {
-	dir := t.TempDir()
-	f := filepath.Join(dir, "audit.log")
-	if err := os.WriteFile(f, []byte("old"), 0o400); err != nil {
+func TestFreshLogTruncatesInPlace(t *testing.T) {
+	f := filepath.Join(t.TempDir(), "audit.log")
+	if err := os.WriteFile(f, []byte("old entry\n"), 0o666); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(f)
+	if err != nil {
 		t.Fatal(err)
 	}
 	if err := freshLog(f); err != nil {
 		t.Fatal(err)
 	}
-	st, err := os.Stat(f)
+	after, err := os.Stat(f)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if st.Size() != 0 || st.Mode().Perm() != 0o666 {
-		t.Fatalf("size %d mode %v", st.Size(), st.Mode())
+	if after.Size() != 0 || !os.SameFile(before, after) {
+		t.Fatalf("size %d, same file %v", after.Size(), os.SameFile(before, after))
+	}
+}
+
+func TestFreshLogRefusesSymlink(t *testing.T) {
+	dir := t.TempDir()
+	victim := filepath.Join(dir, "victim")
+	if err := os.WriteFile(victim, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "audit.log")
+	if err := os.Symlink(victim, link); err != nil {
+		t.Skip(err)
+	}
+	if err := freshLog(link); err == nil {
+		t.Fatal("a symlinked audit log must be refused")
+	}
+	if b, _ := os.ReadFile(victim); string(b) != "keep" {
+		t.Fatalf("victim truncated: %q", b)
 	}
 }

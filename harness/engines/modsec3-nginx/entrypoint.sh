@@ -18,6 +18,10 @@ out=/etc/tamiz/slots.conf
     dir="$run/slot-$i"
     mkdir -p "$dir"
     [ -f "$dir/rules.conf" ] || echo 'SecRuleEngine Off' > "$dir/rules.conf"
+    # The host truncates this file in place before each reload (the engines
+    # keep it open across reloads), so it must exist and be writable by all
+    # before the server creates it with its own owner and mode.
+    touch "$dir/audit.log"
     echo 'server {'
     echo "  listen $((8000 + i));"
     echo "  server_name slot-$i;"
