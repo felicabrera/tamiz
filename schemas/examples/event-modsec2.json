@@ -1,0 +1,196 @@
+{
+  "schema_version": "0.1.0",
+  "engine": {
+    "name": "modsec2",
+    "version": "2.9.16",
+    "connector": "apache"
+  },
+  "crs_version": "4.25.2",
+  "transaction_id": "ayW1u_WE6zdUYmFxYe9gJwAAAEE",
+  "timestamp": "18/Dec/2026:22:37:47.373253 +0000",
+  "client_ip": "172.31.0.1",
+  "server": "slot-4",
+  "request": {
+    "method": "POST",
+    "uri": "/api/comments",
+    "path": "/api/comments",
+    "protocol": "HTTP/1.1",
+    "headers": [
+      {
+        "name": "Accept",
+        "value": "*/*"
+      },
+      {
+        "name": "Connection",
+        "value": "close"
+      },
+      {
+        "name": "Content-Length",
+        "value": "48"
+      },
+      {
+        "name": "Content-Type",
+        "value": "application/x-www-form-urlencoded"
+      },
+      {
+        "name": "Host",
+        "value": "slot-4"
+      },
+      {
+        "name": "User-Agent",
+        "value": "tamiz-harness"
+      },
+      {
+        "name": "X-Tamiz-Request",
+        "value": "f898d778e7fd9b6cfb9e056e"
+      }
+    ],
+    "body": "comment=%3Cscript%3Ealert(1)%3C%2Fscript%3E&id=3"
+  },
+  "response": {
+    "status": 403,
+    "headers": [
+      {
+        "name": "Connection",
+        "value": "close"
+      },
+      {
+        "name": "Content-Length",
+        "value": "199"
+      },
+      {
+        "name": "Content-Type",
+        "value": "text/html; charset=iso-8859-1"
+      }
+    ]
+  },
+  "interrupted": true,
+  "matches": [
+    {
+      "rule_id": 941100,
+      "message": "Warning. detected XSS using libinjection.",
+      "msg": "XSS Attack Detected via libinjection",
+      "data": "Matched Data: XSS data found within ARGS:comment: <script>alert(1)</script>",
+      "target": "ARGS:comment",
+      "matched_value": "<script>alert(1)</script>",
+      "severity": "CRITICAL",
+      "paranoia_level": 1,
+      "tags": [
+        "application-multi",
+        "language-multi",
+        "platform-multi",
+        "attack-xss",
+        "xss-perf-disable",
+        "paranoia-level/1",
+        "OWASP_CRS",
+        "OWASP_CRS/ATTACK-XSS",
+        "capec/1000/152/242"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf",
+      "line": 102,
+      "version": "OWASP_CRS/4.25.2"
+    },
+    {
+      "rule_id": 941110,
+      "message": "Warning. Pattern match \"(?i)<script[^>]*>[\\\\s\\\\S]*?\" at ARGS:comment.",
+      "msg": "XSS Filter - Category 1: Script Tag Vector",
+      "data": "Matched Data: <script> found within ARGS:comment: <script>alert(1)</script>",
+      "target": "ARGS:comment",
+      "matched_value": "<script>alert(1)</script>",
+      "severity": "CRITICAL",
+      "paranoia_level": 1,
+      "tags": [
+        "application-multi",
+        "language-multi",
+        "platform-multi",
+        "attack-xss",
+        "xss-perf-disable",
+        "paranoia-level/1",
+        "OWASP_CRS",
+        "OWASP_CRS/ATTACK-XSS",
+        "capec/1000/152/242"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf",
+      "line": 130,
+      "version": "OWASP_CRS/4.25.2"
+    },
+    {
+      "rule_id": 941160,
+      "message": "Warning. Pattern match \"(?i)<[^0-9<>A-Z_a-z]*(?:[^\\\\s\\\\x0b\\\"'<>]*:)?[^0-9<>A-Z_a-z]*[^0-9A-Z_a-z]*?(?:s[^0-9A-Z_a-z]*?(?:c[^0-9A-Z_a-z]*?r[^0-9A-Z_a-z]*?i[^0-9A-Z_a-z]*?p[^0-9A-Z_a-z]*?t|t[^0-9A-Z_a-z]*?y[^0-9A-Z_a-z]*?l[^0-9A-Z_a-z]*?e|v[^0-9A-Z_a-z]*?g|e[^0-9A-Z_a-z]*?t[^0- ...\" at ARGS:comment.",
+      "msg": "NoScript XSS InjectionChecker: HTML Injection",
+      "data": "Matched Data: <script found within ARGS:comment: <script>alert(1)</script>",
+      "target": "ARGS:comment",
+      "matched_value": "<script>alert(1)</script>",
+      "severity": "CRITICAL",
+      "paranoia_level": 1,
+      "tags": [
+        "application-multi",
+        "language-multi",
+        "platform-multi",
+        "attack-xss",
+        "xss-perf-disable",
+        "paranoia-level/1",
+        "OWASP_CRS",
+        "OWASP_CRS/ATTACK-XSS",
+        "capec/1000/152/242"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf",
+      "line": 273,
+      "version": "OWASP_CRS/4.25.2"
+    },
+    {
+      "rule_id": 941390,
+      "message": "Warning. Pattern match \"(?i)\\\\b(?:eval|set(?:timeout|interval)|new[\\\\s\\\\x0b]+Function|a(?:lert|tob)|btoa|(?:promp|impor)t|con(?:firm|sole\\\\.(?:log|dir))|fetch)[\\\\s\\\\x0b]*[\\\\(\\\\{]\" at ARGS:comment.",
+      "msg": "Javascript method detected",
+      "data": "Matched Data: alert( found within ARGS:comment: <script>alert(1)</script>",
+      "target": "ARGS:comment",
+      "matched_value": "<script>alert(1)</script>",
+      "severity": "CRITICAL",
+      "paranoia_level": 1,
+      "tags": [
+        "application-multi",
+        "language-multi",
+        "platform-nodejs",
+        "attack-xss",
+        "xss-perf-disable",
+        "paranoia-level/1",
+        "OWASP_CRS",
+        "OWASP_CRS/ATTACK-XSS",
+        "capec/1000/152/242"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf",
+      "line": 841,
+      "version": "OWASP_CRS/4.25.2"
+    },
+    {
+      "rule_id": 949110,
+      "message": "Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score.",
+      "msg": "Inbound Anomaly Score Exceeded (Total Score: 20)",
+      "target": "TX:blocking_inbound_anomaly_score",
+      "tags": [
+        "anomaly-evaluation",
+        "OWASP_CRS"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/REQUEST-949-BLOCKING-EVALUATION.conf",
+      "line": 233,
+      "version": "OWASP_CRS/4.25.2"
+    },
+    {
+      "rule_id": 980170,
+      "message": "Warning. Unconditional match in SecAction.",
+      "msg": "Anomaly Scores: (Inbound Scores: blocking=20, detection=20, per_pl=20-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=0, XSS=20, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=20)",
+      "tags": [
+        "reporting",
+        "OWASP_CRS"
+      ],
+      "file": "/tamiz/crs/4.25.2/rules/RESPONSE-980-CORRELATION.conf",
+      "line": 98,
+      "version": "OWASP_CRS/4.25.2"
+    }
+  ],
+  "source": {
+    "format": "modsec2-json",
+    "file": "internal/auditlog/testdata/modsec2-json.log",
+    "offset": 1657
+  }
+}

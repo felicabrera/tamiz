@@ -11,9 +11,11 @@ dependencies = ["tamiz-contracts"]
 
 [dependency-groups]
 dev = [
+  "jsonschema>=4.23",
   "pyright>=1.1.400",
   "pytest>=8.3",
   "ruff>=0.12",
+  "types-jsonschema>=4.23",
 ]
 
 [tool.uv]

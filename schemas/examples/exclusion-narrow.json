@@ -1,0 +1,14 @@
+{
+  "schema_version": "0.1.0",
+  "decision": "false_positive",
+  "rationale": "The comment field of the comments API accepts user-written HTML snippets that the application sanitizes on output.",
+  "exclusions": [
+    {
+      "rule_ids": [941100, 941110, 941160, 941390],
+      "action": "remove_target",
+      "target": {"collection": "ARGS", "key": "comment"},
+      "scope": {"path": {"match": "exact", "value": "/api/comments"}, "methods": ["POST"]},
+      "justification": "Only the comment parameter of POST /api/comments carries markup."
+    }
+  ]
+}

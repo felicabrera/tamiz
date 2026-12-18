@@ -1,0 +1,215 @@
+{
+  "schema_version": "0.1.0",
+  "harness_version": "0.1.0",
+  "case_id": "d1889a52bea5b1878ad425e4",
+  "target": {
+    "engine": "coraza",
+    "crs_version": "4.25.2",
+    "paranoia_level": 1,
+    "versions": {
+      "coraza": "3.8.2",
+      "crs": "4.25.2"
+    }
+  },
+  "passed": false,
+  "decision": "false_positive",
+  "rendered": {
+    "after_crs": "# Tamiz exclusion 1: Too broad on purpose: used to check that validation rejects it.\nSecRuleRemoveById 941100\nSecRuleRemoveById 941110\nSecRuleRemoveById 941160\nSecRuleRemoveById 941390\n"
+  },
+  "lints": [
+    {
+      "level": "warning",
+      "code": "global-scope",
+      "message": "exclusions[0]: applies to every request"
+    },
+    {
+      "level": "warning",
+      "code": "remove-rule",
+      "message": "exclusions[0]: disables rules [941100 941110 941160 941390] entirely"
+    }
+  ],
+  "steps": {
+    "load": {
+      "status": "pass",
+      "duration_ms": 126.002
+    },
+    "false_positive_cleared": {
+      "status": "pass",
+      "duration_ms": 0.602,
+      "evidence": [
+        {
+          "kind": "replay",
+          "probe": "request 0",
+          "status": 200,
+          "blocked": false
+        }
+      ]
+    },
+    "security": {
+      "status": "fail",
+      "detail": "1 of 4 out-of-scope attacks are no longer blocked",
+      "duration_ms": 8.564,
+      "metrics": {
+        "baseline_not_blocked": 0,
+        "in_scope_blocked": 3,
+        "in_scope_probes": 4,
+        "in_scope_retention": 0.75,
+        "out_of_scope_blocked": 3,
+        "out_of_scope_probes": 4
+      },
+      "evidence": [
+        {
+          "kind": "sibling",
+          "probe": "attack-xss ARGS:tamizsibling=\"\u003cscript\u003ealert(1)\u003c/script\u003e\"",
+          "status": 200,
+          "blocked": false,
+          "baseline_blocked": true,
+          "rule_ids": [
+            941100,
+            941110,
+            941160,
+            941390
+          ],
+          "message": "out-of-scope attack no longer blocked"
+        }
+      ]
+    },
+    "regression": {
+      "status": "fail",
+      "detail": "12 of 12 applicable regression stages changed outcome",
+      "duration_ms": 22.656,
+      "metrics": {
+        "regressions": 12,
+        "stages_applicable": 12,
+        "stages_run": 12,
+        "stages_skipped": 0,
+        "stages_unobserved": 0
+      },
+      "evidence": [
+        {
+          "kind": "regression",
+          "probe": "941100-1 stage 1",
+          "status": 403,
+          "rule_ids": [
+            934100,
+            941130,
+            941170,
+            941210,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941100], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941100-2 stage 1",
+          "status": 403,
+          "rule_ids": [
+            941130,
+            941170,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941100], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941100-3 stage 1",
+          "status": 403,
+          "rule_ids": [
+            941130,
+            941170,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941100], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941110-1 stage 1",
+          "status": 200,
+          "message": "expected ids [941110], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941110-2 stage 1",
+          "status": 200,
+          "message": "expected ids [941110], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941110-3 stage 1",
+          "status": 200,
+          "message": "expected ids [941110], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941160-1 stage 1",
+          "status": 403,
+          "rule_ids": [
+            934100,
+            941130,
+            941170,
+            941210,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941160], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941160-2 stage 1",
+          "status": 403,
+          "rule_ids": [
+            941130,
+            941170,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941160], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941160-3 stage 1",
+          "status": 200,
+          "message": "expected ids [941160], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941390-1 stage 1",
+          "status": 200,
+          "message": "expected ids [941390], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941390-2 stage 1",
+          "status": 403,
+          "rule_ids": [
+            942540,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941390], not expected []"
+        },
+        {
+          "kind": "regression",
+          "probe": "941390-3 stage 1",
+          "status": 403,
+          "rule_ids": [
+            933160,
+            934100,
+            949110,
+            980170
+          ],
+          "message": "expected ids [941390], not expected []"
+        }
+      ]
+    },
+    "minimality": {
+      "status": "pass",
+      "detail": "minimality-v0",
+      "score": 0.10000000000000005
+    }
+  },
+  "duration_ms": 159.055
+}

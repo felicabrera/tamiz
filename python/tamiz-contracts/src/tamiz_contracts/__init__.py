@@ -1,3 +1,9 @@
 """Typed access to the Tamiz JSON contracts."""
 
 __version__ = "0.1.0"
+
+#: The schema_version of the exclusion, event and verdict schemas this
+#: package targets. It must match schemas/schemas.lock.
+SCHEMA_VERSION = "0.1.0"
+
+SCHEMA_NAMES = ("exclusion", "event", "verdict")
