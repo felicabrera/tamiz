@@ -9,7 +9,7 @@ Local measurements on the development machine (M5 Pro, 48 GB) with a 35B MoE mod
 
 ## Decision
 
-- The CLI talks to any OpenAI-compatible server (llama.cpp `llama-server`, oMLX, mlx-lm). Grammar-constrained decoding uses GBNF on llama.cpp and JSON Schema where the server supports it.
+- The CLI talks to any OpenAI-compatible server (llama.cpp `llama-server`, oMLX, mlx-lm). Grammar-constrained decoding uses GBNF on llama.cpp and JSON Schema where the server supports it. The GBNF grammar is generated from `schemas/exclusion.schema.json` with the converter of the pinned llama.cpp release and is never edited by hand, so the JSON Schema stays the only contract. It is generated with the inference client (Phase 3); Phase 1 ships the schema only.
 - TamizBench results always record runtime name, version and commit, quantization and sampling settings; results from different runtimes are reported separately.
 - On the development machine the harness containers have explicit memory limits, and the Coraza fast path runs natively, so the harness and a model server can coexist in 48 GB.
 

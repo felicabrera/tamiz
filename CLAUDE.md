@@ -10,7 +10,7 @@ Tamiz diagnoses OWASP CRS false positives and proposes minimal exclusions for Mo
 
 - `cmd/tamiz/`: CLI entry point.
 - `internal/`: Go packages (CLI, audit log parsers, exclusion IR, renderer, harness).
-- `schemas/`: JSON Schemas and the GBNF grammar. They are the contract between Go and Python; change them only with a version bump (see `VERSIONING.md`).
+- `schemas/`: JSON Schemas and shared examples. They are the contract between Go and Python; change them only with a version bump (see `VERSIONING.md`). The GBNF grammar for llama.cpp is generated from them, never written by hand (ADR 0011).
 - `harness/`: engine Dockerfiles, compose file, CRS and engine pins (`harness/versions.env`).
 - `python/`: uv workspace (Python 3.13).
 - `docs/adr/`: architecture decision records. Add one for every major decision.
