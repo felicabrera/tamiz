@@ -19,7 +19,7 @@ Generic LLMs asked to fix a WAF false positive tend to invent SecLang syntax, di
 | Component | Where | Language |
 | --- | --- | --- |
 | `tamiz` CLI: parse audit logs, render and validate exclusions, analyze events | this repository, `cmd/tamiz` | Go |
-| Verification harness: engine x CRS matrix, validation pipeline, verdicts | `internal/harness`, `harness/` | Go, Docker |
+| Verification harness: engine x CRS matrix, validation pipeline, verdicts | `internal/engine`, `internal/validate`, `internal/regression`, `harness/` | Go, Docker |
 | Dataset generation, training and benchmark runners | `python/` | Python 3.13 (uv) |
 | Models (safetensors, GGUF, MLX), dataset, TamizBench | Hugging Face | |
 
@@ -39,13 +39,46 @@ make build      # builds bin/tamiz
 make test       # Go and Python unit tests
 ```
 
+## Usage
+
+The examples use the files in `internal/cli/testdata` and the audit log fixtures in `internal/auditlog/testdata`, which were produced by the harness.
+
+Parse audit logs (ModSecurity 2 JSON or native, libmodsecurity 3 JSON, Coraza JSON) into events:
+
+```sh
+tamiz parse --format text internal/auditlog/testdata/coraza-json.log
+```
+
+Render an exclusion document (`schemas/exclusion.schema.json`) to SecLang for one engine. Lints go to stderr; lint errors stop rendering:
+
+```sh
+tamiz render --engine modsec2 internal/cli/testdata/comment-narrow.json
+```
+
+Validate an exclusion against a real engine. The false positive requests come from audit log entries; the verdict (`schemas/verdict.schema.json`) goes to stdout, and the exit code is 0 when the candidate passes, 2 when it does not and 1 on errors:
+
+```sh
+tamiz validate --target coraza/crs-4.25.2/pl1 \
+  --exclusion internal/cli/testdata/comment-narrow.json \
+  --event d1889a52bea5b1878ad425e4 internal/auditlog/testdata/coraza-json.log
+```
+
+Coraza runs in process. The ModSecurity targets (`modsec2/...`, `modsec3/...`) need the harness containers:
+
+```sh
+make harness-up
+make test-integration   # integration tests, one package at a time
+```
+
+Rendered exclusions are suggestions. Tamiz never writes to a WAF configuration; review the output before adding it to a WAF in blocking mode.
+
 ## Supported targets
 
 | Engine | Version | CRS |
 | --- | --- | --- |
 | ModSecurity 2 + Apache httpd | 2.9.16 | 3.3.10, 4.25.2 (LTS), 4.31.0 |
 | libmodsecurity 3 + nginx | 3.0.18 | 3.3.10, 4.25.2 (LTS), 4.31.0 |
-| Coraza | 3.8.2 | 4.25.2 (LTS), 4.31.0 (3.3.10 is tested; see the compatibility notes) |
+| Coraza | 3.8.2 | 4.25.2 (LTS), 4.31.0 (Coraza does not load CRS 3.3) |
 
 Exact pins live in `harness/versions.env` and are recorded in every verdict.
 
