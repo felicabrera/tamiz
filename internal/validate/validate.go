@@ -177,6 +177,10 @@ func (r *Runner) runSteps(ctx context.Context, p *pending) {
 	if v.Steps.Load.Status != StatusPass {
 		return
 	}
+	if len(p.c.Requests) == 0 {
+		v.Error = "no false positive request to replay"
+		return
+	}
 	base, err := r.sendAll(ctx, BaselineSlot, p.c.Requests)
 	if err != nil {
 		v.Error = err.Error()
@@ -198,13 +202,21 @@ func (r *Runner) runSteps(ctx context.Context, p *pending) {
 	v.Steps.Minimality = minimalityStep(p.c.Document)
 }
 
+// passed fails closed: load, replay and security must each have passed (a
+// skipped security step means the exclusion was not shown to be safe).
+// Regression may be skipped, for rules without applicable tests or when no
+// suite is configured, and the verdict records that.
 func passed(s Steps) bool {
-	for _, st := range []*Step{s.Load, s.FalsePositiveCleared, s.Security, s.Regression} {
-		if st.failed() {
+	if s.Load == nil || s.Load.Status == StatusSkipped {
+		// Decisions other than false_positive load nothing.
+		return s.Load != nil && s.FalsePositiveCleared == nil
+	}
+	for _, st := range []*Step{s.Load, s.FalsePositiveCleared, s.Security} {
+		if st == nil || st.Status != StatusPass {
 			return false
 		}
 	}
-	return true
+	return !s.Regression.failed()
 }
 
 func minimalityStep(d *ir.Document) *Step {
@@ -244,7 +256,7 @@ func (r *Runner) stepCleared(ctx context.Context, p *pending) *Step {
 
 // probe is one attack request with its scope classification.
 type probe struct {
-	kind    string // in_scope, sibling, other_path, other_method
+	kind    string // in_scope, sibling, other_collection, other_path, other_method
 	label   string
 	family  string
 	request engine.Request
@@ -321,9 +333,12 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 		}
 	}
 	for ri, req := range p.c.Requests {
+		if ri >= len(base) {
+			break
+		}
 		for _, e := range p.c.Document.Exclusions {
 			families := r.Corpus.Families(r.Index, e.RuleIDs)
-			for _, loc := range locations(e, base[ri]) {
+			for _, loc := range locations(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
 				sib, hasSibling := siblingOf(e, loc)
 				for _, fam := range families {
 					for _, payload := range r.Corpus[fam] {
@@ -336,6 +351,11 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 						if hasSibling {
 							if s, ok := Inject(req, sib, payload); ok {
 								add(probe{"sibling", fmt.Sprintf("%s %s=%q", fam, sib, payload), fam, s})
+							}
+						}
+						if oc, ok := otherCollection(e, loc); ok {
+							if s, ok := Inject(req, oc, payload); ok {
+								add(probe{"other_collection", fmt.Sprintf("%s %s=%q", fam, oc, payload), fam, s})
 							}
 						}
 						if other, ok := otherPath(e.Scope); ok {
@@ -403,6 +423,20 @@ func siblingOf(e ir.Exclusion, loc Location) (Location, bool) {
 	return Location{}, false
 }
 
+// otherCollection returns a location in another collection that the
+// exclusion does not cover, so that even whole-collection exclusions get an
+// out-of-scope probe. Cookies are used for argument targets because most CRS
+// attack rules inspect REQUEST_COOKIES as well as ARGS.
+func otherCollection(e ir.Exclusion, loc Location) (Location, bool) {
+	if e.Action == ir.RemoveRule {
+		return Location{}, false
+	}
+	if strings.HasPrefix(loc.Collection, "REQUEST_COOKIES") {
+		return Location{Collection: "ARGS", Key: siblingNames[0]}, true
+	}
+	return Location{Collection: "REQUEST_COOKIES", Key: siblingNames[0]}, true
+}
+
 const outOfScopePath = "/tamiz-out-of-scope/probe"
 
 func otherPath(s ir.Scope) (string, bool) {
@@ -416,8 +450,11 @@ func otherPath(s ir.Scope) (string, bool) {
 	case ir.MatchPrefix:
 		return outOfScopePath, !strings.HasPrefix(outOfScopePath, p.Value)
 	case ir.MatchRegex:
+		// A PCRE-only regex cannot be evaluated here; the probe is sent
+		// anyway, so a regex that does cover the probe path makes the step
+		// fail instead of passing unchecked.
 		re, err := regexp.Compile(p.Value)
-		return outOfScopePath, err == nil && !re.MatchString(outOfScopePath)
+		return outOfScopePath, err != nil || !re.MatchString(outOfScopePath)
 	}
 	return "", false
 }

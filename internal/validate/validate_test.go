@@ -82,9 +82,39 @@ func TestProbesCoverScopes(t *testing.T) {
 	for _, pr := range r.probes(p, []*engine.Result{{}}) {
 		got[pr.kind]++
 	}
-	for _, k := range []string{"in_scope", "sibling", "other_path", "other_method"} {
+	for _, k := range []string{"in_scope", "sibling", "other_collection", "other_path", "other_method"} {
 		if got[k] != 3 {
 			t.Errorf("%s probes: %d (all %v)", k, got[k], got)
 		}
+	}
+}
+
+func TestPassedFailsClosed(t *testing.T) {
+	pass := &Step{Status: StatusPass}
+	skip := &Step{Status: StatusSkipped}
+	fail := &Step{Status: StatusFail}
+	cases := []struct {
+		name  string
+		steps Steps
+		want  bool
+	}{
+		{"all pass", Steps{Load: pass, FalsePositiveCleared: pass, Security: pass, Regression: pass}, true},
+		{"regression skipped", Steps{Load: pass, FalsePositiveCleared: pass, Security: pass, Regression: skip}, true},
+		{"security skipped", Steps{Load: pass, FalsePositiveCleared: pass, Security: skip, Regression: pass}, false},
+		{"security missing", Steps{Load: pass, FalsePositiveCleared: pass}, false},
+		{"regression failed", Steps{Load: pass, FalsePositiveCleared: pass, Security: pass, Regression: fail}, false},
+		{"load failed", Steps{Load: fail}, false},
+		{"attack decision", Steps{Load: skip}, true},
+	}
+	for _, c := range cases {
+		if got := passed(c.steps); got != c.want {
+			t.Errorf("%s: passed=%v", c.name, got)
+		}
+	}
+}
+
+func TestOtherPathWithPCRERegex(t *testing.T) {
+	if _, ok := otherPath(ir.Scope{Path: &ir.PathScope{Match: ir.MatchRegex, Value: "^/a(?=b)"}}); !ok {
+		t.Error("a regex Go cannot compile must still get an other-path probe")
 	}
 }

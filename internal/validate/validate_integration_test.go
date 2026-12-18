@@ -104,6 +104,8 @@ func TestValidateCandidates(t *testing.T) {
 		{"wrong-target", doc(ir.Exclusion{RuleIDs: xssRules, Action: ir.RemoveTarget,
 			Target: &ir.Target{Collection: "ARGS", Key: "id", KeyMatch: ir.MatchExact}, Scope: narrowScope}), false, "false_positive_cleared"},
 		{"global-rule-removal", doc(ir.Exclusion{RuleIDs: xssRules, Action: ir.RemoveRule}), false, "security"},
+		{"whole-args-collection", doc(ir.Exclusion{RuleIDs: xssRules, Action: ir.RemoveTarget,
+			Target: &ir.Target{Collection: "ARGS"}, Scope: narrowScope}), true, ""},
 		{"other-host", doc(ir.Exclusion{RuleIDs: xssRules, Action: ir.RemoveTarget, Target: argComment,
 			Scope: ir.Scope{Host: "admin.example", Path: narrowScope.Path}}), false, "false_positive_cleared"},
 	}
