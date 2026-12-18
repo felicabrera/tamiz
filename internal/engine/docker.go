@@ -365,6 +365,9 @@ func (d *Docker) findEvent(ctx context.Context, n int, id string) (*auditlog.Eve
 	defer sl.mu.Unlock()
 	file := filepath.Join(d.slotDir(true, n), "audit.log")
 	deadline := time.Now().Add(3 * time.Second)
+	// A denied response reaches the client before the logging phase writes
+	// the entry, so the first read often misses. Poll fast, then back off.
+	wait := time.Millisecond
 	for {
 		if ev, ok := sl.pending[id]; ok {
 			delete(sl.pending, id)
@@ -383,8 +386,9 @@ func (d *Docker) findEvent(ctx context.Context, n int, id string) (*auditlog.Eve
 		select {
 		case <-ctx.Done():
 			return nil, ctx.Err()
-		case <-time.After(50 * time.Millisecond):
+		case <-time.After(wait):
 		}
+		wait = min(2*wait, 50*time.Millisecond)
 	}
 }
 

@@ -50,7 +50,11 @@ func BenchmarkSend(b *testing.B) {
 
 // BenchmarkValidate measures full validation of a batch of candidates (one
 // load per Slots()-1 candidates, then replay, security and minimality; no
-// regression step) and reports candidates per second.
+// regression step) and reports candidates per second. Each iteration is a
+// batch of 14 candidates, so keep the count small, and run nothing else on the
+// harness at the same time:
+//
+//	go test -tags integration -run '^$' -bench Validate -benchtime 3x ./internal/validate
 func BenchmarkValidate(b *testing.B) {
 	ix := setup(b, "4.25.2")
 	for _, e := range engines(b) {
