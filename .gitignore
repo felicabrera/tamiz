@@ -1,0 +1,32 @@
+# Go
+/bin/
+/dist/
+*.test
+*.out
+coverage.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# Harness caches and run output
+/harness/.cache/
+/harness/run/
+/.tamiz/
+
+# Models and data never go into git
+*.safetensors
+*.gguf
+*.bin
+/models/
+/data/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
