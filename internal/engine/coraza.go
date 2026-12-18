@@ -152,12 +152,16 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	if req.ID == "" {
 		req.ID = NewID()
 	}
+	proto, err := req.protocol()
+	if err != nil {
+		return nil, err
+	}
 	tx := waf.NewTransactionWithID(req.ID)
 	defer func() { _ = tx.Close() }()
 	host := hostOf(req)
 	tx.ProcessConnection("127.0.0.1", 40000, "127.0.0.1", 80)
 	tx.SetServerName(host)
-	tx.ProcessURI(req.URI, req.Method, "HTTP/1.1")
+	tx.ProcessURI(req.URI, req.Method, proto)
 	tx.AddRequestHeader("Host", host)
 	req.Headers = withoutReserved(req.Headers)
 	for _, h := range req.Headers {
@@ -171,13 +175,11 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	}
 	it := tx.ProcessRequestHeaders()
 	if it == nil && req.Body != "" {
-		var err error
 		if it, _, err = tx.WriteRequestBody([]byte(req.Body)); err != nil {
 			return nil, err
 		}
 	}
 	if it == nil {
-		var err error
 		if it, err = tx.ProcessRequestBody(); err != nil {
 			return nil, err
 		}
@@ -186,7 +188,7 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	if it != nil {
 		status = interruptionStatus(it)
 	} else {
-		if it = tx.ProcessResponseHeaders(200, "HTTP/1.1"); it == nil {
+		if it = tx.ProcessResponseHeaders(200, proto); it == nil {
 			it, _ = tx.ProcessResponseBody()
 		}
 		if it != nil {
@@ -201,7 +203,7 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 		Timestamp:     time.Now().UTC().Format(time.RFC3339Nano),
 		ClientIP:      "127.0.0.1",
 		Server:        host,
-		Request:       auditlog.Request{Method: req.Method, URI: req.URI, Protocol: "HTTP/1.1", Headers: req.Headers, Body: req.Body},
+		Request:       auditlog.Request{Method: req.Method, URI: req.URI, Protocol: proto, Headers: req.Headers, Body: req.Body},
 		Response:      &auditlog.Response{Status: status},
 		Interrupted:   it != nil,
 		Matches:       matches(tx.MatchedRules()),

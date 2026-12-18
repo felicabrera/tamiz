@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"fmt"
 	"strings"
 
 	"github.com/felicabrera/tamiz/internal/auditlog"
@@ -21,6 +22,20 @@ type Request struct {
 	URI     string            `json:"uri"`
 	Headers []auditlog.Header `json:"headers,omitempty"`
 	Body    string            `json:"body,omitempty"`
+	// Version is HTTP/1.1 (the default) or HTTP/1.0.
+	Version string `json:"version,omitempty"`
+}
+
+// protocol returns the request's HTTP version or an error for versions the
+// harness does not send.
+func (r Request) protocol() (string, error) {
+	switch r.Version {
+	case "", "HTTP/1.1":
+		return "HTTP/1.1", nil
+	case "HTTP/1.0":
+		return "HTTP/1.0", nil
+	}
+	return "", fmt.Errorf("unsupported HTTP version %q", r.Version)
 }
 
 // Result is what the engine did with a request.
