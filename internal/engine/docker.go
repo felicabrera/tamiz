@@ -210,7 +210,7 @@ func (d *Docker) Load(ctx context.Context, loads []Load) ([]error, error) {
 		if err := os.Rename(filepath.Join(dir, "rules.next.conf"), filepath.Join(dir, "rules.conf")); err != nil {
 			return nil, err
 		}
-		if err := os.WriteFile(filepath.Join(dir, "audit.log"), nil, 0o666); err != nil {
+		if err := freshLog(filepath.Join(dir, "audit.log")); err != nil {
 			return nil, err
 		}
 		d.resetLog(l.Slot)
@@ -227,6 +227,23 @@ func (d *Docker) Load(ctx context.Context, loads []Load) ([]error, error) {
 		}
 	}
 	return errs, nil
+}
+
+// freshLog replaces an audit log with an empty file that both the host and
+// the web server user in the container can write. On Linux the old file may
+// belong to the container user with a restrictive mode, so it is replaced by
+// rename (which needs only write access to the slot directory, opened up by
+// the entrypoint) instead of truncated. The engine reopens the path on reload.
+func freshLog(file string) error {
+	tmp := file + ".new"
+	if err := os.WriteFile(tmp, nil, 0o666); err != nil {
+		return err
+	}
+	// WriteFile is subject to the umask.
+	if err := os.Chmod(tmp, 0o666); err != nil { //nolint:gosec // the container user must append to it
+		return err
+	}
+	return os.Rename(tmp, file)
 }
 
 func (d *Docker) resetLog(n int) {

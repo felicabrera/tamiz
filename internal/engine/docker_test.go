@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,5 +48,23 @@ func TestIsFraming(t *testing.T) {
 	}
 	if isFraming("Content-Type") {
 		t.Error("Content-Type is not framing")
+	}
+}
+
+func TestFreshLogReplacesUnwritableFile(t *testing.T) {
+	dir := t.TempDir()
+	f := filepath.Join(dir, "audit.log")
+	if err := os.WriteFile(f, []byte("old"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if err := freshLog(f); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Size() != 0 || st.Mode().Perm() != 0o666 {
+		t.Fatalf("size %d mode %v", st.Size(), st.Mode())
 	}
 }

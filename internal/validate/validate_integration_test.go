@@ -23,7 +23,7 @@ import (
 
 const harnessDir = "../../harness"
 
-func setup(t *testing.T, version string) *crs.Index {
+func setup(t testing.TB, version string) *crs.Index {
 	t.Helper()
 	pins, err := harness.Load()
 	if err != nil {
@@ -48,7 +48,7 @@ func setup(t *testing.T, version string) *crs.Index {
 	return nil
 }
 
-func engines(t *testing.T) []engine.Engine {
+func engines(t testing.TB) []engine.Engine {
 	t.Helper()
 	var out []engine.Engine
 	for _, mk := range []func(engine.DockerOptions) (*engine.Docker, error){engine.NewModSec2, engine.NewModSec3} {
