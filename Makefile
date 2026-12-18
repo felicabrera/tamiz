@@ -16,7 +16,7 @@ test-python:
 	uv run pytest
 
 test-integration:
-	go test -tags integration -count=1 -timeout 30m ./...
+	go test -tags integration -count=1 -p 1 -timeout 30m ./...
 
 lint:
 	@test -z "$$(gofmt -l . | tee /dev/stderr)" || (echo "gofmt needed" && exit 1)
