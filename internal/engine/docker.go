@@ -267,7 +267,7 @@ func (d *Docker) Send(ctx context.Context, n int, req Request) (*Result, error) 
 	if req.ID == "" {
 		req.ID = NewID()
 	}
-	req.Headers = append(req.Headers, auditlog.Header{Name: slot.RequestHeader, Value: req.ID})
+	req.Headers = append(withoutReserved(req.Headers), auditlog.Header{Name: slot.RequestHeader, Value: req.ID})
 	status, err := d.roundTrip(ctx, n, req)
 	if err != nil {
 		return nil, err

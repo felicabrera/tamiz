@@ -2,12 +2,20 @@ package crs
 
 import (
 	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 )
 
-// Major returns the major version of a CRS release ("4.25.2" gives 4).
+var reVersion = regexp.MustCompile(`^\d{1,3}\.\d{1,3}\.\d{1,3}$`)
+
+// Major returns the major version of a CRS release ("4.25.2" gives 4). The
+// version must be a plain MAJOR.MINOR.PATCH, since it ends up in file paths
+// and configuration.
 func Major(version string) (int, error) {
+	if !reVersion.MatchString(version) {
+		return 0, fmt.Errorf("invalid CRS version %q", version)
+	}
 	head, _, _ := strings.Cut(version, ".")
 	n, err := strconv.Atoi(head)
 	if err != nil || n < 3 {

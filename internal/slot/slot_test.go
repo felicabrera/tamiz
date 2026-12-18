@@ -54,3 +54,17 @@ func TestConfigRejectsBadGeneration(t *testing.T) {
 		t.Fatal("expected an error")
 	}
 }
+
+func TestConfigRejectsBadPaths(t *testing.T) {
+	_, err := Config(Spec{
+		Target:     target.Target{Engine: target.Coraza, CRSVersion: "4.25.2", Paranoia: 1},
+		CRSDir:     "/crs/../../etc",
+		Generation: "g",
+	})
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if !IsReserved("x-tamiz-request") || IsReserved("X-Tamiz") {
+		t.Fatal("IsReserved")
+	}
+}

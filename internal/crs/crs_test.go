@@ -85,6 +85,9 @@ func TestParanoiaSetup(t *testing.T) {
 	if _, err := ParanoiaSetup("4.31.0", 5); err == nil {
 		t.Fatal("expected range error")
 	}
+	if _, err := ParanoiaSetup("4.25.2\nInclude /etc/passwd", 1); err == nil {
+		t.Fatal("expected invalid version error")
+	}
 	if _, err := ParanoiaSetup("2.2.9", 1); err == nil {
 		t.Fatal("expected unsupported version error")
 	}

@@ -159,6 +159,7 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	tx.SetServerName(host)
 	tx.ProcessURI(req.URI, req.Method, "HTTP/1.1")
 	tx.AddRequestHeader("Host", host)
+	req.Headers = withoutReserved(req.Headers)
 	for _, h := range req.Headers {
 		if !strings.EqualFold(h.Name, "Host") {
 			tx.AddRequestHeader(h.Name, h.Value)

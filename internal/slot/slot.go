@@ -29,6 +29,13 @@ const ProbeStatus = 409
 // audit log.
 const RequestHeader = "X-Tamiz-Request"
 
+// IsReserved reports whether a header name belongs to the harness. Requests
+// under test must not carry these headers: they would spoof the audit log
+// correlation or the reload probe.
+func IsReserved(name string) bool {
+	return strings.EqualFold(name, RequestHeader) || strings.EqualFold(name, ProbeHeader)
+}
+
 // Spec describes one slot. All paths are as the engine sees them.
 type Spec struct {
 	Target target.Target
@@ -61,6 +68,11 @@ func Config(s Spec) (string, error) {
 	}
 	if s.CRSDir == "" {
 		return "", fmt.Errorf("no CRS directory")
+	}
+	for name, p := range map[string]string{"CRS directory": s.CRSDir, "base include": s.BaseInclude, "audit log": s.AuditLog} {
+		if strings.ContainsAny(p, "\"\r\n") || strings.Contains(p, "..") {
+			return "", fmt.Errorf("%s %q contains a quote, a line break or ..", name, p)
+		}
 	}
 	pl, err := crs.ParanoiaSetup(s.Target.CRSVersion, s.Target.Paranoia)
 	if err != nil {

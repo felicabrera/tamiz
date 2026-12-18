@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 
 	"github.com/felicabrera/tamiz/internal/auditlog"
+	"github.com/felicabrera/tamiz/internal/slot"
 	"github.com/felicabrera/tamiz/internal/target"
 )
 
@@ -61,6 +62,17 @@ type Engine interface {
 	// Send sends a request to a slot.
 	Send(ctx context.Context, slot int, req Request) (*Result, error)
 	Close() error
+}
+
+// withoutReserved drops the harness headers from a request under test.
+func withoutReserved(hs []auditlog.Header) []auditlog.Header {
+	out := make([]auditlog.Header, 0, len(hs)+1)
+	for _, h := range hs {
+		if !slot.IsReserved(h.Name) {
+			out = append(out, h)
+		}
+	}
+	return out
 }
 
 // BlockStatus is the status CRS uses to deny a request.
