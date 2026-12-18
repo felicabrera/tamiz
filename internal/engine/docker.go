@@ -283,6 +283,18 @@ func (d *Docker) Send(ctx context.Context, n int, req Request) (*Result, error) 
 // roundTrip writes the request bytes directly on a new connection, so the
 // request line and headers are sent exactly as given.
 func (d *Docker) roundTrip(ctx context.Context, n int, req Request) (int, error) {
+	if strings.ContainsAny(req.Method+req.URI, "\r\n ") {
+		return 0, fmt.Errorf("method or URI contains a space or line break")
+	}
+	host := hostOf(req)
+	if strings.ContainsAny(host, "\r\n") || strings.ContainsFunc(host, func(r rune) bool { return r < 0x20 || r == 0x7f }) {
+		return 0, fmt.Errorf("host %q contains a control character", host)
+	}
+	for _, h := range req.Headers {
+		if strings.ContainsAny(h.Name+h.Value, "\r\n") {
+			return 0, fmt.Errorf("header %q contains a line break", h.Name)
+		}
+	}
 	var dialer net.Dialer
 	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(d.host, strconv.Itoa(d.basePort+n)))
 	if err != nil {
@@ -294,17 +306,11 @@ func (d *Docker) roundTrip(ctx context.Context, n int, req Request) (int, error)
 	} else {
 		_ = conn.SetDeadline(time.Now().Add(30 * time.Second))
 	}
-	if strings.ContainsAny(req.Method+req.URI, "\r\n ") {
-		return 0, fmt.Errorf("method or URI contains a space or line break")
-	}
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: %s\r\n", req.Method, req.URI, hostOf(req))
+	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: %s\r\n", req.Method, req.URI, host)
 	for _, h := range req.Headers {
 		if strings.EqualFold(h.Name, "Host") || strings.EqualFold(h.Name, "Content-Length") || strings.EqualFold(h.Name, "Connection") {
 			continue
-		}
-		if strings.ContainsAny(h.Name+h.Value, "\r\n") {
-			return 0, fmt.Errorf("header %q contains a line break", h.Name)
 		}
 		fmt.Fprintf(&b, "%s: %s\r\n", h.Name, h.Value)
 	}
