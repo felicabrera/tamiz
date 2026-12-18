@@ -27,8 +27,8 @@ All lines use [Semantic Versioning](https://semver.org/) and stay below 1.0 unti
 | Audit event schema | `schemas/event.schema.json`, `schema_version` field | the normalized event changes |
 | Verdict schema | `schemas/verdict.schema.json`, `schema_version` field; verdicts also carry `harness_version` | the verdict changes |
 | Python packages | `pyproject.toml` of each package, tags `<package>-vX.Y.Z` | any release of the package |
-| Dataset | Hugging Face dataset tags `v1`, `v2` | new data, new splits or new labels |
-| TamizBench | Hugging Face tags `v1.0`, `v1.1` | test split or scoring changes |
+| Dataset | Hugging Face dataset tags `v0.1`, `v0.2` (below 1.0 until the first public model) | new data, new splits or new labels |
+| TamizBench | Hugging Face tags `v0.1`, `v0.2` (below 1.0 until the first public model); the case schema has its own `schema_version` | cases, prompt, protocol or scoring change |
 
 Benchmark scores are comparable only within one TamizBench version. Results always state the bench version, and old versions stay available.
 

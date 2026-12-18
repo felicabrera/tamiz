@@ -16,3 +16,4 @@ Every major decision is recorded here using a lightweight [MADR](https://adr.git
 | [0010](0010-out-of-band-deployment-and-latency.md) | Out-of-band deployment and latency budget | Accepted |
 | [0011](0011-inference-runtimes.md) | Inference runtimes and benchmark pinning | Accepted |
 | [0012](0012-versioning-and-releases.md) | Versioning and release policy | Accepted |
+| [0013](0013-tamizbench.md) | TamizBench: cases, protocol and scoring | Accepted |
