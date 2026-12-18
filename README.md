@@ -63,6 +63,12 @@ tamiz validate --target coraza/crs-4.25.2/pl1 \
   --event d1889a52bea5b1878ad425e4 internal/auditlog/testdata/coraza-json.log
 ```
 
+Replay requests against plain CRS, with no exclusion loaded, to see which rules a target fires. The input is the JSON lines printed by `tamiz parse`; each output line has the status, whether CRS blocked the request, the rule ids and the audit event:
+
+```sh
+tamiz parse internal/auditlog/testdata/coraza-json.log | tamiz replay --target modsec3/crs-4.31.0/pl2
+```
+
 Coraza runs in process. The ModSecurity targets (`modsec2/...`, `modsec3/...`) need the harness containers:
 
 ```sh

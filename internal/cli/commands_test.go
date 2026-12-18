@@ -148,3 +148,24 @@ func TestCRSFetchRejectsUnpinned(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, errOut)
 	}
 }
+
+func TestReplayInputs(t *testing.T) {
+	in := `{"transaction_id":"abc","request":{"method":"GET","uri":"/a?x=1"}}
+
+{"id":"syn-1","request":{"method":"POST","uri":"/b","body":"q=1"}}
+{"request":{"method":"GET","uri":"/c"}}
+`
+	got, err := readReplayInputs([]string{"-"}, strings.NewReader(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids := []string{got[0].ID, got[1].ID, got[2].ID}
+	if ids[0] != "abc" || ids[1] != "syn-1" || ids[2] != "-:4" || got[1].Request.Body != "q=1" {
+		t.Fatalf("unexpected inputs %+v", got)
+	}
+	for _, bad := range []string{`{"request":{"uri":"/"}}`, `not json`, ``} {
+		if _, err := readReplayInputs([]string{"-"}, strings.NewReader(bad)); err == nil {
+			t.Fatalf("input %q: want an error", bad)
+		}
+	}
+}
