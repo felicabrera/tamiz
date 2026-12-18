@@ -1,0 +1,74 @@
+// Package engine drives the WAF engines of the verification harness: the
+// ModSecurity 2 and libmodsecurity 3 containers, and Coraza in process.
+package engine
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+
+	"github.com/felicabrera/tamiz/internal/auditlog"
+	"github.com/felicabrera/tamiz/internal/target"
+)
+
+// Request is one HTTP request sent to a slot. URI is sent as is, without
+// normalization, so payloads reach the engine exactly as written.
+type Request struct {
+	ID      string            `json:"id,omitempty"`
+	Method  string            `json:"method"`
+	URI     string            `json:"uri"`
+	Headers []auditlog.Header `json:"headers,omitempty"`
+	Body    string            `json:"body,omitempty"`
+}
+
+// Result is what the engine did with a request.
+type Result struct {
+	Status  int  `json:"status"`
+	Blocked bool `json:"blocked"`
+	// Event is the audit log entry of the request, with its rule matches. It
+	// is nil when the entry could not be found.
+	Event *auditlog.Event `json:"event,omitempty"`
+}
+
+// RuleIDs returns the matched rule ids, or nil when no event was found.
+func (r *Result) RuleIDs() []int {
+	if r.Event == nil {
+		return nil
+	}
+	return r.Event.RuleIDs()
+}
+
+// Load is the configuration to install in one slot.
+type Load struct {
+	Slot      int
+	Target    target.Target
+	BeforeCRS string
+	AfterCRS  string
+	// AuditFormat is JSON (default) or Native.
+	AuditFormat string
+}
+
+// Engine is one engine with a fixed number of isolated slots.
+type Engine interface {
+	Kind() target.Engine
+	Slots() int
+	// Versions reports the component versions of the engine.
+	Versions(ctx context.Context) (map[string]string, error)
+	// Load installs configurations. It returns one error per load (nil when
+	// that slot loaded); a slot that fails to load is left disabled. The
+	// returned error is for failures that affect every slot.
+	Load(ctx context.Context, loads []Load) ([]error, error)
+	// Send sends a request to a slot.
+	Send(ctx context.Context, slot int, req Request) (*Result, error)
+	Close() error
+}
+
+// BlockStatus is the status CRS uses to deny a request.
+const BlockStatus = 403
+
+// NewID returns a random request or generation id.
+func NewID() string {
+	b := make([]byte, 12)
+	_, _ = rand.Read(b)
+	return hex.EncodeToString(b)
+}
