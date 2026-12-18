@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/felicabrera/tamiz/schemas/event.schema.json",
+  "title": "Tamiz normalized audit event",
+  "description": "One WAF transaction parsed from a ModSecurity 2, libmodsecurity 3 or Coraza audit log.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "engine", "transaction_id", "request", "matches", "source"],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "engine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "enum": ["modsec2", "modsec3", "coraza", "unknown"] },
+        "version": { "type": "string" },
+        "connector": { "type": "string" }
+      }
+    },
+    "crs_version": { "type": "string" },
+    "transaction_id": { "type": "string", "minLength": 1 },
+    "timestamp": { "type": "string" },
+    "client_ip": { "type": "string" },
+    "server": { "type": "string" },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["method", "uri", "path"],
+      "properties": {
+        "method": { "type": "string" },
+        "uri": { "type": "string", "description": "Request target as sent (path and query)." },
+        "path": { "type": "string" },
+        "query": { "type": "string" },
+        "protocol": { "type": "string" },
+        "headers": { "type": "array", "items": { "$ref": "#/$defs/header" } },
+        "body": { "type": "string" },
+        "body_truncated": { "type": "boolean" }
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "integer" },
+        "headers": { "type": "array", "items": { "$ref": "#/$defs/header" } }
+      }
+    },
+    "interrupted": { "type": "boolean" },
+    "matches": { "type": "array", "items": { "$ref": "#/$defs/match" } },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["format"],
+      "properties": {
+        "format": { "enum": ["modsec2-native", "modsec2-json", "modsec3-json", "coraza-json", "coraza-native"] },
+        "file": { "type": "string" },
+        "offset": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "header": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": { "name": { "type": "string" }, "value": { "type": "string" } }
+    },
+    "match": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["rule_id"],
+      "properties": {
+        "rule_id": { "type": "integer" },
+        "message": { "type": "string" },
+        "msg": { "type": "string" },
+        "data": { "type": "string" },
+        "target": { "type": "string", "description": "Variable that matched, for example ARGS:comment." },
+        "matched_value": { "type": "string" },
+        "severity": { "type": "string" },
+        "paranoia_level": { "type": "integer" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "file": { "type": "string" },
+        "line": { "type": "integer" },
+        "version": { "type": "string" }
+      }
+    }
+  }
+}

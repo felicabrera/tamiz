@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/felicabrera/tamiz/schemas/verdict.schema.json",
+  "title": "Tamiz harness verdict",
+  "description": "Result of validating one candidate exclusion against one engine and CRS target (ADR 0006).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "harness_version", "case_id", "target", "passed", "steps", "duration_ms"],
+  "properties": {
+    "schema_version": { "const": "0.1.0" },
+    "harness_version": { "type": "string" },
+    "case_id": { "type": "string" },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["engine", "crs_version", "paranoia_level", "versions"],
+      "properties": {
+        "engine": { "enum": ["modsec2", "modsec3", "coraza"] },
+        "crs_version": { "type": "string" },
+        "paranoia_level": { "type": "integer", "minimum": 1, "maximum": 4 },
+        "versions": { "type": "object", "additionalProperties": { "type": "string" } }
+      }
+    },
+    "passed": { "type": "boolean" },
+    "decision": { "enum": ["false_positive", "attack", "insufficient_evidence"] },
+    "rendered": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "before_crs": { "type": "string" },
+        "after_crs": { "type": "string" }
+      }
+    },
+    "lints": { "type": "array", "items": { "$ref": "#/$defs/lint" } },
+    "steps": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "load": { "$ref": "#/$defs/step" },
+        "false_positive_cleared": { "$ref": "#/$defs/step" },
+        "security": { "$ref": "#/$defs/step" },
+        "regression": { "$ref": "#/$defs/step" },
+        "minimality": { "$ref": "#/$defs/step" }
+      }
+    },
+    "error": { "type": "string" },
+    "duration_ms": { "type": "number", "minimum": 0 }
+  },
+  "$defs": {
+    "lint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "code", "message"],
+      "properties": {
+        "level": { "enum": ["error", "warning"] },
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["pass", "fail", "skipped", "error"] },
+        "detail": { "type": "string" },
+        "duration_ms": { "type": "number", "minimum": 0 },
+        "score": { "type": "number" },
+        "metrics": { "type": "object", "additionalProperties": { "type": "number" } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence" } }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind"],
+      "properties": {
+        "kind": { "type": "string" },
+        "probe": { "type": "string" },
+        "status": { "type": "integer" },
+        "blocked": { "type": "boolean" },
+        "baseline_blocked": { "type": "boolean" },
+        "rule_ids": { "type": "array", "items": { "type": "integer" } },
+        "message": { "type": "string" }
+      }
+    }
+  }
+}

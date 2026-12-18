@@ -1,0 +1,105 @@
+// Package schemas embeds the JSON Schemas that form the contract between the
+// Go tools and the Python ML pipeline, and compiles them for validation.
+package schemas
+
+import (
+	"bytes"
+	"embed"
+	"encoding/json"
+	"fmt"
+	"sync"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
+)
+
+//go:embed *.schema.json
+var files embed.FS
+
+// Names of the embedded schemas.
+const (
+	Exclusion = "exclusion.schema.json"
+	Event     = "event.schema.json"
+	Verdict   = "verdict.schema.json"
+)
+
+var (
+	once     sync.Once
+	compiled map[string]*jsonschema.Schema
+	errInit  error
+)
+
+func load() {
+	c := jsonschema.NewCompiler()
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		errInit = err
+		return
+	}
+	for _, e := range entries {
+		b, err := files.ReadFile(e.Name())
+		if err != nil {
+			errInit = err
+			return
+		}
+		doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(b))
+		if err != nil {
+			errInit = fmt.Errorf("%s: %w", e.Name(), err)
+			return
+		}
+		if err := c.AddResource(e.Name(), doc); err != nil {
+			errInit = err
+			return
+		}
+	}
+	compiled = map[string]*jsonschema.Schema{}
+	for _, e := range entries {
+		s, err := c.Compile(e.Name())
+		if err != nil {
+			errInit = fmt.Errorf("%s: %w", e.Name(), err)
+			return
+		}
+		compiled[e.Name()] = s
+	}
+}
+
+// Validate checks a JSON document against the named schema.
+func Validate(name string, data []byte) error {
+	once.Do(load)
+	if errInit != nil {
+		return errInit
+	}
+	s, ok := compiled[name]
+	if !ok {
+		return fmt.Errorf("unknown schema %q", name)
+	}
+	doc, err := jsonschema.UnmarshalJSON(bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("invalid JSON: %w", err)
+	}
+	return s.Validate(doc)
+}
+
+// Raw returns the bytes of an embedded schema.
+func Raw(name string) ([]byte, error) { return files.ReadFile(name) }
+
+// Version returns the schema_version constant declared by a schema.
+func Version(name string) (string, error) {
+	b, err := files.ReadFile(name)
+	if err != nil {
+		return "", err
+	}
+	var s struct {
+		Properties struct {
+			SchemaVersion struct {
+				Const string `json:"const"`
+			} `json:"schema_version"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return "", err
+	}
+	if s.Properties.SchemaVersion.Const == "" {
+		return "", fmt.Errorf("%s declares no schema_version const", name)
+	}
+	return s.Properties.SchemaVersion.Const, nil
+}

@@ -1,0 +1,14 @@
+{
+  "event.schema.json": {
+    "version": "0.1.0",
+    "sha256": "cc8a35daf92f2116f45bb4a4603f6ed56aacb27cb9553472fd53b7839b7bfd7d"
+  },
+  "exclusion.schema.json": {
+    "version": "0.1.0",
+    "sha256": "55cc839c5ef226650889378744402590b0304ed8131476dc9e20378bb5dd44e8"
+  },
+  "verdict.schema.json": {
+    "version": "0.1.0",
+    "sha256": "e436a67cb6556172e8de3a324d0f489d129cc356bb6fb83c0f2c1feb2ab9b28e"
+  }
+}
