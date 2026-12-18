@@ -1,0 +1,135 @@
+--e6bede1d-A--
+[18/Dec/2026:22:37:48.036606 +0000] ayW1vLT0Jte3TnUBapqbuAAAABg 172.31.0.1 56644 172.31.0.4 80
+--e6bede1d-B--
+GET / HTTP/1.1
+Host: slot-5
+X-Tamiz-Probe: 4fe4fa7ae1b74d4dccec3d69
+Connection: close
+
+--e6bede1d-F--
+HTTP/1.1 409 Conflict
+Content-Length: 501
+Connection: close
+Content-Type: text/html; charset=iso-8859-1
+
+--e6bede1d-H--
+Action: Intercepted (phase 1)
+Stopwatch: 1797633468036241 1002 (- - -)
+Stopwatch2: 1797633468036241 1002; combined=58, p1=10, p2=0, p3=0, p4=0, p5=48, sr=0, sw=0, l=0, gc=0
+Producer: ModSecurity for Apache/2.9.16 (http://www.modsecurity.org/); OWASP_CRS/4.25.2.
+Server: Apache/2.4.62 (Rocky Linux)
+Engine-Mode: "ENABLED"
+
+--e6bede1d-Z--
+
+--e6bede1d-A--
+[18/Dec/2026:22:37:48.040356 +0000] ayW1vOL7tDDod7q8fEHaqQAAAEE 172.31.0.1 56652 172.31.0.4 80
+--e6bede1d-B--
+GET /search?q=hello+world HTTP/1.1
+Host: slot-5
+User-Agent: tamiz-harness
+Accept: */*
+X-Tamiz-Request: b36bd7c6efb611150e03430a
+Connection: close
+
+--e6bede1d-F--
+HTTP/1.1 200 OK
+Content-Length: 0
+Connection: close
+
+--e6bede1d-H--
+Apache-Handler: proxy-server
+Stopwatch: 1797633468037293 3396 (- - -)
+Stopwatch2: 1797633468037293 3396; combined=2190, p1=386, p2=1527, p3=45, p4=218, p5=14, sr=0, sw=0, l=0, gc=0
+Producer: ModSecurity for Apache/2.9.16 (http://www.modsecurity.org/); OWASP_CRS/4.25.2.
+Server: Apache/2.4.62 (Rocky Linux)
+Engine-Mode: "ENABLED"
+
+--e6bede1d-Z--
+
+--cd12624d-A--
+[18/Dec/2026:22:37:48.095341 +0000] ayW1vOL7tDDod7q8fEHaqgAAAEI 172.31.0.1 56660 172.31.0.4 80
+--cd12624d-B--
+POST /api/comments HTTP/1.1
+Host: slot-5
+Content-Type: application/x-www-form-urlencoded
+User-Agent: tamiz-harness
+Accept: */*
+X-Tamiz-Request: c35eb8e0d9b263fa00f3cfef
+Content-Length: 48
+Connection: close
+
+--cd12624d-C--
+comment=%3Cscript%3Ealert(1)%3C%2Fscript%3E&id=3
+--cd12624d-F--
+HTTP/1.1 403 Forbidden
+Content-Length: 199
+Connection: close
+Content-Type: text/html; charset=iso-8859-1
+
+--cd12624d-H--
+Message: Warning. detected XSS using libinjection. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "102"] [id "941100"] [msg "XSS Attack Detected via libinjection"] [data "Matched Data: XSS data found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"]
+Message: Warning. Pattern match "(?i)<script[^>]*>[\\s\\S]*?" at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "130"] [id "941110"] [msg "XSS Filter - Category 1: Script Tag Vector"] [data "Matched Data: <script> found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"]
+Message: Warning. Pattern match "(?i)<[^0-9<>A-Z_a-z]*(?:[^\\s\\x0b\"'<>]*:)?[^0-9<>A-Z_a-z]*[^0-9A-Z_a-z]*?(?:s[^0-9A-Z_a-z]*?(?:c[^0-9A-Z_a-z]*?r[^0-9A-Z_a-z]*?i[^0-9A-Z_a-z]*?p[^0-9A-Z_a-z]*?t|t[^0-9A-Z_a-z]*?y[^0-9A-Z_a-z]*?l[^0-9A-Z_a-z]*?e|v[^0-9A-Z_a-z]*?g|e[^0-9A-Z_a-z]*?t[^0- ..." at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "273"] [id "941160"] [msg "NoScript XSS InjectionChecker: HTML Injection"] [data "Matched Data: <script found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"]
+Message: Warning. Pattern match "(?i)\\b(?:eval|set(?:timeout|interval)|new[\\s\\x0b]+Function|a(?:lert|tob)|btoa|(?:promp|impor)t|con(?:firm|sole\\.(?:log|dir))|fetch)[\\s\\x0b]*[\\(\\{]" at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "841"] [id "941390"] [msg "Javascript method detected"] [data "Matched Data: alert( found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-nodejs"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"]
+Message: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/tamiz/crs/4.25.2/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 20)"] [ver "OWASP_CRS/4.25.2"] [tag "anomaly-evaluation"] [tag "OWASP_CRS"]
+Message: Warning. Unconditional match in SecAction. [file "/tamiz/crs/4.25.2/rules/RESPONSE-980-CORRELATION.conf"] [line "98"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=20, detection=20, per_pl=20-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=0, XSS=20, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=20)"] [ver "OWASP_CRS/4.25.2"] [tag "reporting"] [tag "OWASP_CRS"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. detected XSS using libinjection. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "102"] [id "941100"] [msg "XSS Attack Detected via libinjection"] [data "Matched Data: XSS data found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)<script[^>]*>[\\\\\\\\s\\\\\\\\S]*?" at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "130"] [id "941110"] [msg "XSS Filter - Category 1: Script Tag Vector"] [data "Matched Data: <script> found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)<[^0-9<>A-Z_a-z]*(?:[^\\\\\\\\s\\\\\\\\x0b\\\\"'<>]*:)?[^0-9<>A-Z_a-z]*[^0-9A-Z_a-z]*?(?:s[^0-9A-Z_a-z]*?(?:c[^0-9A-Z_a-z]*?r[^0-9A-Z_a-z]*?i[^0-9A-Z_a-z]*?p[^0-9A-Z_a-z]*?t|t[^0-9A-Z_a-z]*?y[^0-9A-Z_a-z]*?l[^0-9A-Z_a-z]*?e|v[^0-9A-Z_a-z]*?g|e[^0-9A-Z_a-z]*?t[^0- ..." at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "273"] [id "941160"] [msg "NoScript XSS InjectionChecker: HTML Injection"] [data "Matched Data: <script found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)\\\\\\\\b(?:eval|set(?:timeout|interval)|new[\\\\\\\\s\\\\\\\\x0b]+Function|a(?:lert|tob)|btoa|(?:promp|impor)t|con(?:firm|sole\\\\\\\\.(?:log|dir))|fetch)[\\\\\\\\s\\\\\\\\x0b]*[\\\\\\\\(\\\\\\\\{]" at ARGS:comment. [file "/tamiz/crs/4.25.2/rules/REQUEST-941-APPLICATION-ATTACK-XSS.conf"] [line "841"] [id "941390"] [msg "Javascript method detected"] [data "Matched Data: alert( found within ARGS:comment: <script>alert(1)</script>"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-nodejs"] [tag "attack-xss"] [tag "xss-perf-disable"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-XSS"] [tag "capec/1000/152/242"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/tamiz/crs/4.25.2/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 20)"] [ver "OWASP_CRS/4.25.2"] [tag "anomaly-evaluation"] [tag "OWASP_CRS"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Unconditional match in SecAction. [file "/tamiz/crs/4.25.2/rules/RESPONSE-980-CORRELATION.conf"] [line "98"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=20, detection=20, per_pl=20-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=0, XSS=20, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=20)"] [ver "OWASP_CRS/4.25.2"] [tag "reporting"] [tag "OWASP_CRS"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vOL7tDDod7q8fEHaqgAAAEI"]
+Action: Intercepted (phase 2)
+Apache-Handler: proxy-server
+Stopwatch: 1797633468092228 3760 (- - -)
+Stopwatch2: 1797633468092228 3760; combined=2928, p1=202, p2=2644, p3=0, p4=0, p5=82, sr=0, sw=0, l=0, gc=0
+Producer: ModSecurity for Apache/2.9.16 (http://www.modsecurity.org/); OWASP_CRS/4.25.2.
+Server: Apache/2.4.62 (Rocky Linux)
+Engine-Mode: "ENABLED"
+
+--cd12624d-Z--
+
+--e6bede1d-A--
+[18/Dec/2026:22:37:48.151325 +0000] ayW1vL5zyQvAQxXVALV0pQAAAIA 172.31.0.1 56664 172.31.0.4 80
+--e6bede1d-B--
+POST /api/comments HTTP/1.1
+Host: slot-5
+Content-Type: application/x-www-form-urlencoded
+User-Agent: tamiz-harness
+Accept: */*
+X-Tamiz-Request: 8b2a9332ea3c1f98f4308a19
+Content-Length: 66
+Connection: close
+
+--e6bede1d-C--
+comment=hello&id=1%27%20union%20select%20password%20from%20users--
+--e6bede1d-F--
+HTTP/1.1 403 Forbidden
+Content-Length: 199
+Connection: close
+Content-Type: text/html; charset=iso-8859-1
+
+--e6bede1d-H--
+Message: Warning. detected SQLi using libinjection with fingerprint 'sUEnk' [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "66"] [id "942100"] [msg "SQL Injection Attack Detected via libinjection"] [data "Matched Data: sUEnk found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"]
+Message: Warning. Pattern match "(?i)[\"'`](?:[\\s\\x0b]*![\\s\\x0b]*[\"'0-9A-Z_-z]|;?[\\s\\x0b]*(?:having|select|union\\b[\\s\\x0b]*(?:all|(?:distin|sele)ct))\\b[\\s\\x0b]*[^\\s\\x0b])|\\b(?:(?:(?:c(?:onnection_id|urrent_user)|database|schema|user)[\\s\\x0b]*?|select.*?[0-9A-Z_a-z]?u ..." at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "225"] [id "942190"] [msg "Detects MSSQL code execution and information gathering attempts"] [data "Matched Data: ' union select p found within ARGS:id: 1' union select password from users"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"]
+Message: Warning. Pattern match "(?i)union.*?select.*?from" at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "353"] [id "942270"] [msg "Looking for basic sql injection. Common attack string for mysql, oracle and others"] [data "Matched Data: union select password from found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"]
+Message: Warning. Pattern match "(?i)\\b(?:(?:alter|(?:(?:cre|trunc|upd)at|renam)e|de(?:lete|sc)|(?:inser|selec)t|load)[\\s\\x0b]+(?:char|group_concat|load_file)\\b[\\s\\x0b]*\\(?|end[\\s\\x0b]*?\\);)|[\\s\\x0b\\(]load_file[\\s\\x0b]*?\\(|[\"'`][\\s\\x0b]+regexp[^0-9A-Z_a-z]|[\"'0-9A- ..." at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "499"] [id "942360"] [msg "Detects concatenated basic SQL injection and SQLLFI attempts"] [data "Matched Data: 1' union select found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"]
+Message: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/tamiz/crs/4.25.2/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 20)"] [ver "OWASP_CRS/4.25.2"] [tag "anomaly-evaluation"] [tag "OWASP_CRS"]
+Message: Warning. Unconditional match in SecAction. [file "/tamiz/crs/4.25.2/rules/RESPONSE-980-CORRELATION.conf"] [line "98"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=20, detection=20, per_pl=20-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=20, XSS=0, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=20)"] [ver "OWASP_CRS/4.25.2"] [tag "reporting"] [tag "OWASP_CRS"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. detected SQLi using libinjection with fingerprint 'sUEnk' [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "66"] [id "942100"] [msg "SQL Injection Attack Detected via libinjection"] [data "Matched Data: sUEnk found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)[\\\\"'`](?:[\\\\\\\\s\\\\\\\\x0b]*![\\\\\\\\s\\\\\\\\x0b]*[\\\\"'0-9A-Z_-z]|;?[\\\\\\\\s\\\\\\\\x0b]*(?:having|select|union\\\\\\\\b[\\\\\\\\s\\\\\\\\x0b]*(?:all|(?:distin|sele)ct))\\\\\\\\b[\\\\\\\\s\\\\\\\\x0b]*[^\\\\\\\\s\\\\\\\\x0b])|\\\\\\\\b(?:(?:(?:c(?:onnection_id|urrent_user)|database|schema|user)[\\\\\\\\s\\\\\\\\x0b]*?|select.*?[0-9A-Z_a-z]?u ..." at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "225"] [id "942190"] [msg "Detects MSSQL code execution and information gathering attempts"] [data "Matched Data: ' union select p found within ARGS:id: 1' union select password from users"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)union.*?select.*?from" at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "353"] [id "942270"] [msg "Looking for basic sql injection. Common attack string for mysql, oracle and others"] [data "Matched Data: union select password from found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Pattern match "(?i)\\\\\\\\b(?:(?:alter|(?:(?:cre|trunc|upd)at|renam)e|de(?:lete|sc)|(?:inser|selec)t|load)[\\\\\\\\s\\\\\\\\x0b]+(?:char|group_concat|load_file)\\\\\\\\b[\\\\\\\\s\\\\\\\\x0b]*\\\\\\\\(?|end[\\\\\\\\s\\\\\\\\x0b]*?\\\\\\\\);)|[\\\\\\\\s\\\\\\\\x0b\\\\\\\\(]load_file[\\\\\\\\s\\\\\\\\x0b]*?\\\\\\\\(|[\\\\"'`][\\\\\\\\s\\\\\\\\x0b]+regexp[^0-9A-Z_a-z]|[\\\\"'0-9A- ..." at ARGS:id. [file "/tamiz/crs/4.25.2/rules/REQUEST-942-APPLICATION-ATTACK-SQLI.conf"] [line "499"] [id "942360"] [msg "Detects concatenated basic SQL injection and SQLLFI attempts"] [data "Matched Data: 1' union select found within ARGS:id: 1' union select password from users--"] [severity "CRITICAL"] [ver "OWASP_CRS/4.25.2"] [tag "application-multi"] [tag "language-multi"] [tag "platform-multi"] [tag "attack-sqli"] [tag "paranoia-level/1"] [tag "OWASP_CRS"] [tag "OWASP_CRS/ATTACK-SQLI"] [tag "capec/1000/152/248/66"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Access denied with code 403 (phase 2). Operator GE matched 5 at TX:blocking_inbound_anomaly_score. [file "/tamiz/crs/4.25.2/rules/REQUEST-949-BLOCKING-EVALUATION.conf"] [line "233"] [id "949110"] [msg "Inbound Anomaly Score Exceeded (Total Score: 20)"] [ver "OWASP_CRS/4.25.2"] [tag "anomaly-evaluation"] [tag "OWASP_CRS"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Apache-Error: [file "apache2_util.c"] [line 294] [level 3] ModSecurity: Warning. Unconditional match in SecAction. [file "/tamiz/crs/4.25.2/rules/RESPONSE-980-CORRELATION.conf"] [line "98"] [id "980170"] [msg "Anomaly Scores: (Inbound Scores: blocking=20, detection=20, per_pl=20-0-0-0, threshold=5) - (Outbound Scores: blocking=0, detection=0, per_pl=0-0-0-0, threshold=4) - (SQLI=20, XSS=0, RFI=0, LFI=0, RCE=0, PHPI=0, HTTP=0, SESS=0, COMBINED_SCORE=20)"] [ver "OWASP_CRS/4.25.2"] [tag "reporting"] [tag "OWASP_CRS"] [hostname "slot-5"] [uri "/api/comments"] [unique_id "ayW1vL5zyQvAQxXVALV0pQAAAIA"]
+Action: Intercepted (phase 2)
+Apache-Handler: proxy-server
+Stopwatch: 1797633468147229 4825 (- - -)
+Stopwatch2: 1797633468147229 4825; combined=3559, p1=478, p2=2988, p3=0, p4=0, p5=93, sr=0, sw=0, l=0, gc=0
+Producer: ModSecurity for Apache/2.9.16 (http://www.modsecurity.org/); OWASP_CRS/4.25.2.
+Server: Apache/2.4.62 (Rocky Linux)
+Engine-Mode: "ENABLED"
+
+--e6bede1d-Z--
+
