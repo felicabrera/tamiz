@@ -82,6 +82,13 @@ func Lints(d *ir.Document, eng target.Engine) []Lint {
 				if endsWithEscape(t.Key) || strings.Contains(t.Key, "%{") {
 					add(LevelError, "unsafe-key", "%s: regex key %q ends in a backslash or contains a macro", p, t.Key)
 				}
+				// Verified in the harness (CRS 4.25.2): in ctl:ruleRemoveTargetById,
+				// libmodsecurity 3.0.18 rejects a regex target and ModSecurity
+				// 2.9.16 accepts it without effect; Coraza 3.8.2 applies it. The
+				// global form (SecRuleUpdateTargetById) works on all three.
+				if !e.Scope.Global() && eng != target.Coraza {
+					add(LevelError, "regex-key-in-ctl", "%s: %s does not apply a regex key in a scoped exclusion; use exact keys or a global exclusion", p, eng)
+				}
 			}
 		}
 		if ps := e.Scope.Path; ps != nil {

@@ -5,6 +5,7 @@ package engine
 import (
 	"context"
 	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -226,4 +227,51 @@ func send(ctx context.Context, t *testing.T, e Engine, n int, r Request) *Result
 		t.Fatal(err)
 	}
 	return res
+}
+
+// Pins the engine behavior behind the regex-key-in-ctl lint: a regex target in
+// ctl:ruleRemoveTargetById is rejected by libmodsecurity 3.0.18, accepted
+// without effect by ModSecurity 2.9.16 and applied by Coraza 3.8.2. If a pin
+// update changes this, the lint in internal/render must change with it.
+func TestRegexKeyInCtl(t *testing.T) {
+	ensureCRS(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	ctl := ""
+	for i, id := range []int{941100, 941110, 941160, 941390} {
+		if i > 0 {
+			ctl += ","
+		}
+		ctl += fmt.Sprintf("ctl:ruleRemoveTargetById=%d;ARGS:/^comm/", id)
+	}
+	before := `SecRule REQUEST_FILENAME "@streq /api/comments" "id:10000,phase:1,pass,nolog,t:none,` + ctl + `"` + "\n"
+	for _, e := range engines(t) {
+		t.Run(string(e.Kind()), func(t *testing.T) {
+			tg := target.Target{Engine: e.Kind(), CRSVersion: "4.25.2", Paranoia: 1}
+			errs, err := e.Load(ctx, []Load{{Slot: 1, Target: tg, BeforeCRS: before}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch e.Kind() {
+			case target.ModSec3:
+				if errs[0] == nil {
+					t.Fatal("libmodsecurity now loads a regex target in ctl; revisit the regex-key-in-ctl lint")
+				}
+			case target.ModSec2:
+				if errs[0] != nil {
+					t.Fatal(errs[0])
+				}
+				if r := send(ctx, t, e, 1, xssComment); !r.Blocked {
+					t.Fatal("ModSecurity 2 now applies a regex target in ctl; revisit the regex-key-in-ctl lint")
+				}
+			case target.Coraza:
+				if errs[0] != nil {
+					t.Fatal(errs[0])
+				}
+				if r := send(ctx, t, e, 1, xssComment); r.Blocked {
+					t.Fatalf("Coraza no longer applies a regex target in ctl: rules %v", r.RuleIDs())
+				}
+			}
+		})
+	}
 }

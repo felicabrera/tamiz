@@ -202,8 +202,8 @@ func ctlActions(e ir.Exclusion) ([]string, error) {
 }
 
 // targetString writes COLLECTION, COLLECTION:key or COLLECTION:/regex/.
-// UNVERIFIED: whether every engine accepts a regex key inside
-// ctl:ruleRemoveTargetById; the harness load step checks it per target.
+// Regex keys in ctl:ruleRemoveTargetById work only on Coraza; Lints reports
+// them as errors for the ModSecurity engines.
 func targetString(t *ir.Target) (string, error) {
 	if t == nil {
 		return "", errors.New("remove_target without a target")

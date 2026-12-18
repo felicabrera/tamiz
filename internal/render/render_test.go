@@ -110,7 +110,7 @@ func TestLintBlocksUnsafeKeys(t *testing.T) {
 }
 
 func TestLintPCREOnlyRegexIsErrorOnCoraza(t *testing.T) {
-	d := doc(t, wrap(`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"^(?!id)","key_match":"regex"},"scope":{"methods":["GET"]},"justification":"j"}`))
+	d := doc(t, wrap(`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"^(?!id)","key_match":"regex"},"scope":{},"justification":"j"}`))
 	if _, err := Render(d, Options{Engine: target.Coraza}); !errors.Is(err, ErrLint) {
 		t.Fatalf("coraza: expected ErrLint, got %v", err)
 	}
@@ -121,6 +121,38 @@ func TestLintPCREOnlyRegexIsErrorOnCoraza(t *testing.T) {
 	if len(out.Lints) == 0 || out.Lints[0].Code != "pcre-only" {
 		t.Errorf("lints %+v", out.Lints)
 	}
+}
+
+func TestLintRegexKeyInCtl(t *testing.T) {
+	scoped := doc(t, wrap(`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"^comm","key_match":"regex"},"scope":{"methods":["POST"]},"justification":"j"}`))
+	for _, eng := range []target.Engine{target.ModSec2, target.ModSec3} {
+		out, err := Render(scoped, Options{Engine: eng})
+		if !errors.Is(err, ErrLint) || !hasLint(out, "regex-key-in-ctl") {
+			t.Errorf("%s: expected regex-key-in-ctl, got %v %+v", eng, err, out)
+		}
+	}
+	if _, err := Render(scoped, Options{Engine: target.Coraza}); err != nil {
+		t.Errorf("coraza applies regex keys in ctl: %v", err)
+	}
+	global := doc(t, wrap(`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"^comm","key_match":"regex"},"scope":{},"justification":"j"}`))
+	for _, eng := range target.Engines {
+		out, err := Render(global, Options{Engine: eng})
+		if err != nil || !strings.Contains(out.AfterCRS, `"!ARGS:/^comm/"`) {
+			t.Errorf("%s: global regex key: %v %+v", eng, err, out)
+		}
+	}
+}
+
+func hasLint(o *Output, code string) bool {
+	if o == nil {
+		return false
+	}
+	for _, l := range o.Lints {
+		if l.Code == code {
+			return true
+		}
+	}
+	return false
 }
 
 func TestNonFalsePositiveRendersNothing(t *testing.T) {
