@@ -228,6 +228,13 @@ func matches(mrs []types.MatchedRule) []auditlog.Match {
 		if r.ID() == 0 {
 			continue
 		}
+		// Skip nolog matches (CRS initialization and paranoia level skips),
+		// as Coraza does for audit log part K and ModSecurity does in its
+		// logs. The concrete type is internal to Coraza, so the method is
+		// reached through an interface.
+		if l, ok := mr.(interface{ Log() bool }); ok && !l.Log() {
+			continue
+		}
 		m := auditlog.Match{
 			RuleID:   r.ID(),
 			Msg:      mr.Message(),
