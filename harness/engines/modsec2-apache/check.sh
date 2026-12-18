@@ -1,7 +1,8 @@
 #!/bin/sh
 # Usage: tamiz-check <rules.conf>...
-# Tests each rule file on its own with the server-level configuration and
-# prints one line per file: "<path> ok" or "<path> error <message>".
+# Tests each rule file on its own, inside a virtual host and with the same
+# server-level configuration as the slots, and prints one line per file:
+# "<path> ok" or "<path> error <message>".
 set -u
 status=0
 for rules in "$@"; do
@@ -14,9 +15,12 @@ for rules in "$@"; do
     echo 'Listen 127.0.0.1:65000'
     echo 'User apache'
     echo 'Group apache'
-    echo 'SecDataDir /tmp'
-    echo 'SecTmpDir /tmp'
-    echo "Include $rules"
+    echo 'Include /etc/tamiz/base.conf'
+    echo 'SecRuleEngine Off'
+    echo '<VirtualHost 127.0.0.1:65000>'
+    echo '  ServerName tamiz-check-slot'
+    echo "  Include $rules"
+    echo '</VirtualHost>'
   } > "$conf"
   if out=$(httpd -t -f "$conf" 2>&1); then
     echo "$rules ok"

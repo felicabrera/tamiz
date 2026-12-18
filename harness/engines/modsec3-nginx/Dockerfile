@@ -55,10 +55,12 @@ COPY nginx.conf /usr/local/nginx/conf/nginx.conf
 COPY entrypoint.sh /usr/local/bin/tamiz-entrypoint
 COPY check.sh /usr/local/bin/tamiz-check
 COPY reload.sh /usr/local/bin/tamiz-reload
+COPY base-conf.sed /etc/tamiz/base-conf.sed
 RUN chmod 0755 /usr/local/bin/tamiz-* \
  && ln -s /usr/local/nginx/sbin/nginx /usr/local/bin/nginx \
  && mkdir -p /etc/tamiz \
  && cp /usr/local/nginx/tamiz/* /etc/tamiz/ \
+ && sed -f /etc/tamiz/base-conf.sed /etc/tamiz/modsecurity.conf-recommended > /etc/tamiz/base.conf \
  && printf 'modsecurity=%s\nconnector=%s\nnginx=%s\n' "${MODSEC3_VERSION}" "${MODSEC_NGINX_VERSION}" "${NGINX_VERSION}" > /etc/tamiz/engine-version
 ENV LD_LIBRARY_PATH=/usr/local/modsecurity/lib
 EXPOSE 80

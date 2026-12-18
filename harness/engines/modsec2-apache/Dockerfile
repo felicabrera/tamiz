@@ -37,7 +37,9 @@ COPY tamiz.conf /etc/httpd/conf.d/00-tamiz.conf
 COPY entrypoint.sh /usr/local/bin/tamiz-entrypoint
 COPY check.sh /usr/local/bin/tamiz-check
 COPY reload.sh /usr/local/bin/tamiz-reload
+COPY base-conf.sed /etc/tamiz/base-conf.sed
 RUN chmod 0755 /usr/local/bin/tamiz-* \
+ && sed -f /etc/tamiz/base-conf.sed /etc/tamiz/modsecurity.conf-recommended > /etc/tamiz/base.conf \
  && echo "modsecurity=${MODSEC2_VERSION}" > /etc/tamiz/engine-version \
  && httpd -v | sed -n 's/^Server version: Apache\//httpd=/p' | cut -d' ' -f1 >> /etc/tamiz/engine-version
 EXPOSE 80
