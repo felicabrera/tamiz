@@ -71,7 +71,7 @@ func Config(s Spec) (string, error) {
 	}
 	for name, p := range map[string]string{"CRS directory": s.CRSDir, "base include": s.BaseInclude, "audit log": s.AuditLog} {
 		if strings.ContainsAny(p, "\"\r\n") || strings.Contains(p, "..") {
-			return "", fmt.Errorf("%s %q contains a quote, a line break or ..", name, p)
+			return "", fmt.Errorf("%s %q contains a quote, a line break or a parent directory segment", name, p)
 		}
 	}
 	pl, err := crs.ParanoiaSetup(s.Target.CRSVersion, s.Target.Paranoia)
