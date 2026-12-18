@@ -1,0 +1,50 @@
+name: harness
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - harness/**
+      - internal/**
+      - schemas/**
+      - go.mod
+      - go.sum
+      - Makefile
+      - .github/workflows/harness.yml
+  pull_request:
+    paths:
+      - harness/**
+      - internal/**
+      - schemas/**
+      - go.mod
+      - go.sum
+      - Makefile
+      - .github/workflows/harness.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: harness-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Start the engines
+        run: make harness-up
+      - name: Integration tests
+        run: make test-integration
+      - name: Engine logs
+        if: failure()
+        run: docker compose -f harness/compose.yaml --env-file harness/versions.env logs --no-color --tail 300
+      - name: Stop the engines
+        if: always()
+        run: make harness-down
