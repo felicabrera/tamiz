@@ -1,0 +1,61 @@
+# Engine matrix of the verification harness (ADR 0005, ADR 0006).
+# Start with: make harness-up (uses versions.env for every pin).
+# Coraza is not here: it runs in process inside the tamiz binary.
+name: tamiz-harness
+
+x-engine: &engine
+  environment:
+    TAMIZ_SLOTS: ${TAMIZ_SLOTS:-8}
+    TAMIZ_BACKEND: http://albedo:8080
+  volumes:
+    - ./run:/tamiz/run
+    - ./.cache/crs:/tamiz/crs:ro
+  mem_limit: ${ENGINE_MEMORY:-2g}
+  depends_on:
+    albedo:
+      condition: service_started
+  restart: unless-stopped
+
+services:
+  albedo:
+    image: ${ALBEDO_IMAGE}
+    mem_limit: 128m
+    restart: unless-stopped
+
+  modsec2:
+    <<: *engine
+    image: tamiz/modsec2-apache:${MODSEC2_VERSION}
+    build:
+      context: engines/modsec2-apache
+      args:
+        ROCKY_IMAGE: ${ROCKY_IMAGE}
+        MODSEC2_VERSION: ${MODSEC2_VERSION}
+        MODSEC2_SHA256: ${MODSEC2_SHA256}
+    ports:
+      - "127.0.0.1:${MODSEC2_PORT:-18080}:80"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "Host: slot-0", "http://127.0.0.1/"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+
+  modsec3:
+    <<: *engine
+    image: tamiz/modsec3-nginx:${MODSEC3_VERSION}
+    build:
+      context: engines/modsec3-nginx
+      args:
+        DEBIAN_IMAGE: ${DEBIAN_IMAGE}
+        MODSEC3_VERSION: ${MODSEC3_VERSION}
+        MODSEC3_SHA256: ${MODSEC3_SHA256}
+        MODSEC_NGINX_VERSION: ${MODSEC_NGINX_VERSION}
+        MODSEC_NGINX_SHA256: ${MODSEC_NGINX_SHA256}
+        NGINX_VERSION: ${NGINX_VERSION}
+        NGINX_SHA256: ${NGINX_SHA256}
+    ports:
+      - "127.0.0.1:${MODSEC3_PORT:-18081}:80"
+    healthcheck:
+      test: ["CMD", "pgrep", "-x", "nginx"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
