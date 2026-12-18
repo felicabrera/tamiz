@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -23,12 +24,14 @@ import (
 )
 
 // Docker drives an engine container started by harness/compose.yaml. The
-// container serves one virtual host per slot (slot-0, slot-1, ...) and reads
-// each slot's rules.conf from the shared run directory.
+// container serves one virtual host per slot, each on its own port, and reads
+// each slot's rules.conf from the shared run directory. Selecting the slot by
+// port leaves the Host header to the request under test.
 type Docker struct {
 	kind        target.Engine
 	container   string
-	addr        string // host:port of the published HTTP port
+	host        string // host of the published slot ports
+	basePort    int    // published port of slot 0; slot i is basePort+i
 	hostRun     string // run directory on the host
 	engineRun   string // the same directory inside the container
 	crsRoot     string // CRS cache inside the container
@@ -56,15 +59,15 @@ type DockerOptions struct {
 func NewModSec2(o DockerOptions) (*Docker, error) {
 	// base.conf is loaded at server level for ModSecurity 2, because some
 	// of its directives are refused inside a VirtualHost.
-	return newDocker(target.ModSec2, "tamiz-harness-modsec2-1", "127.0.0.1:18080", "", o)
+	return newDocker(target.ModSec2, "tamiz-harness-modsec2-1", 18000, "", o)
 }
 
 // NewModSec3 returns the libmodsecurity 3 (nginx) engine of the compose stack.
 func NewModSec3(o DockerOptions) (*Docker, error) {
-	return newDocker(target.ModSec3, "tamiz-harness-modsec3-1", "127.0.0.1:18081", "/etc/tamiz/base.conf", o)
+	return newDocker(target.ModSec3, "tamiz-harness-modsec3-1", 18100, "/etc/tamiz/base.conf", o)
 }
 
-func newDocker(kind target.Engine, container, addr, base string, o DockerOptions) (*Docker, error) {
+func newDocker(kind target.Engine, container string, basePort int, base string, o DockerOptions) (*Docker, error) {
 	if o.HarnessDir == "" {
 		return nil, errors.New("harness directory not set")
 	}
@@ -76,7 +79,7 @@ func newDocker(kind target.Engine, container, addr, base string, o DockerOptions
 		return nil, err
 	}
 	return &Docker{
-		kind: kind, container: container, addr: addr,
+		kind: kind, container: container, host: "127.0.0.1", basePort: basePort,
 		hostRun:     filepath.Join(hd, "run", string(kind)),
 		engineRun:   "/tamiz/run/" + string(kind),
 		crsRoot:     "/tamiz/crs",
@@ -281,7 +284,7 @@ func (d *Docker) Send(ctx context.Context, n int, req Request) (*Result, error) 
 // request line and headers are sent exactly as given.
 func (d *Docker) roundTrip(ctx context.Context, n int, req Request) (int, error) {
 	var dialer net.Dialer
-	conn, err := dialer.DialContext(ctx, "tcp", d.addr)
+	conn, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(d.host, strconv.Itoa(d.basePort+n)))
 	if err != nil {
 		return 0, err
 	}
@@ -295,7 +298,7 @@ func (d *Docker) roundTrip(ctx context.Context, n int, req Request) (int, error)
 		return 0, fmt.Errorf("method or URI contains a space or line break")
 	}
 	var b bytes.Buffer
-	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: slot-%d\r\n", req.Method, req.URI, n)
+	fmt.Fprintf(&b, "%s %s HTTP/1.1\r\nHost: %s\r\n", req.Method, req.URI, hostOf(req))
 	for _, h := range req.Headers {
 		if strings.EqualFold(h.Name, "Host") || strings.EqualFold(h.Name, "Content-Length") || strings.EqualFold(h.Name, "Connection") {
 			continue

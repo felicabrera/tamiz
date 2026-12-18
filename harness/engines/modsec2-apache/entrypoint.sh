@@ -1,5 +1,6 @@
 #!/bin/sh
 # Generates one virtual host per slot and starts httpd in the foreground.
+# Slot i listens on port 8000+i, so requests keep their own Host header.
 set -eu
 slots="${TAMIZ_SLOTS:-8}"
 run=/tamiz/run/modsec2
@@ -7,8 +8,7 @@ backend="${TAMIZ_BACKEND:-http://albedo:8080}"
 mkdir -p /etc/tamiz
 out=/etc/tamiz/slots.conf
 {
-  # First virtual host is the default: requests without a known slot name
-  # are refused instead of reaching an arbitrary slot.
+  # Port 80 only answers the health check; it never runs rules.
   echo '<VirtualHost *:80>'
   echo '  ServerName default.invalid'
   echo '  SecRuleEngine Off'
@@ -21,7 +21,9 @@ out=/etc/tamiz/slots.conf
     dir="$run/slot-$i"
     mkdir -p "$dir"
     [ -f "$dir/rules.conf" ] || echo 'SecRuleEngine Off' > "$dir/rules.conf"
-    echo '<VirtualHost *:80>'
+    port=$((8000 + i))
+    echo "Listen $port"
+    echo "<VirtualHost *:$port>"
     echo "  ServerName slot-$i"
     echo "  ErrorLog $dir/error.log"
     echo "  Include $dir/rules.conf"

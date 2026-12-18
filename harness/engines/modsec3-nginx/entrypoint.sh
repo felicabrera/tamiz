@@ -1,12 +1,13 @@
 #!/bin/sh
 # Generates one server block per slot and starts nginx in the foreground.
+# Slot i listens on port 8000+i, so requests keep their own Host header.
 set -eu
 slots="${TAMIZ_SLOTS:-8}"
 run=/tamiz/run/modsec3
 backend="${TAMIZ_BACKEND:-http://albedo:8080}"
 out=/etc/tamiz/slots.conf
 {
-  # Default server: requests without a known slot name are refused.
+  # Port 80 only answers the health check; it never runs rules.
   echo 'server {'
   echo '  listen 80 default_server;'
   echo '  server_name _;'
@@ -18,7 +19,7 @@ out=/etc/tamiz/slots.conf
     mkdir -p "$dir"
     [ -f "$dir/rules.conf" ] || echo 'SecRuleEngine Off' > "$dir/rules.conf"
     echo 'server {'
-    echo '  listen 80;'
+    echo "  listen $((8000 + i));"
     echo "  server_name slot-$i;"
     echo "  error_log $dir/error.log info;"
     echo '  modsecurity on;'

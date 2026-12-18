@@ -154,7 +154,7 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	}
 	tx := waf.NewTransactionWithID(req.ID)
 	defer func() { _ = tx.Close() }()
-	host := fmt.Sprintf("slot-%d", n)
+	host := hostOf(req)
 	tx.ProcessConnection("127.0.0.1", 40000, "127.0.0.1", 80)
 	tx.SetServerName(host)
 	tx.ProcessURI(req.URI, req.Method, "HTTP/1.1")
@@ -201,11 +201,11 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 		Timestamp:     time.Now().UTC().Format(time.RFC3339Nano),
 		ClientIP:      "127.0.0.1",
 		Server:        host,
-		Request:       auditlog.Request{Method: req.Method, URI: req.URI, Protocol: "HTTP/1.1", Headers: req.Headers, Body: req.Body},
-		Response:      &auditlog.Response{Status: status},
-		Interrupted:   it != nil,
-		Matches:       matches(tx.MatchedRules()),
-		Source:        auditlog.Source{Format: "coraza-inprocess"},
+		Request:     auditlog.Request{Method: req.Method, URI: req.URI, Protocol: "HTTP/1.1", Headers: req.Headers, Body: req.Body},
+		Response:    &auditlog.Response{Status: status},
+		Interrupted: it != nil,
+		Matches:     matches(tx.MatchedRules()),
+		Source:      auditlog.Source{Format: "coraza-inprocess"},
 	}
 	ev.Request.Path, ev.Request.Query, _ = strings.Cut(req.URI, "?")
 	return &Result{Status: status, Blocked: status == BlockStatus, Event: ev}, nil

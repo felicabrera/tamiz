@@ -32,9 +32,11 @@ services:
         MODSEC2_VERSION: ${MODSEC2_VERSION}
         MODSEC2_SHA256: ${MODSEC2_SHA256}
     ports:
-      - "127.0.0.1:${MODSEC2_PORT:-18080}:80"
+      # One port per slot: slot i is container port 8000+i. The range must
+      # cover TAMIZ_SLOTS.
+      - "127.0.0.1:18000-18007:8000-8007"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "-H", "Host: slot-0", "http://127.0.0.1/"]
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8000/"]
       interval: 2s
       timeout: 2s
       retries: 30
@@ -53,7 +55,8 @@ services:
         NGINX_VERSION: ${NGINX_VERSION}
         NGINX_SHA256: ${NGINX_SHA256}
     ports:
-      - "127.0.0.1:${MODSEC3_PORT:-18081}:80"
+      # One port per slot: slot i is container port 8000+i.
+      - "127.0.0.1:18100-18107:8000-8007"
     healthcheck:
       test: ["CMD", "pgrep", "-x", "nginx"]
       interval: 2s

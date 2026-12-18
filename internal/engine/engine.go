@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"strings"
 
 	"github.com/felicabrera/tamiz/internal/auditlog"
 	"github.com/felicabrera/tamiz/internal/slot"
@@ -62,6 +63,19 @@ type Engine interface {
 	// Send sends a request to a slot.
 	Send(ctx context.Context, slot int, req Request) (*Result, error)
 	Close() error
+}
+
+// DefaultHost is sent when a request has no Host header.
+const DefaultHost = "localhost"
+
+// hostOf returns the request's Host header, or DefaultHost.
+func hostOf(r Request) string {
+	for _, h := range r.Headers {
+		if strings.EqualFold(h.Name, "Host") && h.Value != "" {
+			return h.Value
+		}
+	}
+	return DefaultHost
 }
 
 // withoutReserved drops the harness headers from a request under test.
