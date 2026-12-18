@@ -234,8 +234,11 @@ func (st Stage) satisfied(matched []int) bool {
 func (s *Suite) Run(ctx context.Context, e engine.Engine, baseline, candidate int, ruleIDs []int) *validate.Step {
 	t0 := time.Now()
 	st := &validate.Step{Status: validate.StatusPass, Metrics: map[string]float64{}}
-	var run, applicable, skipped, regressions float64
+	var run, applicable, skipped, unobserved, regressions float64
 	for _, id := range ruleIDs {
+		if err := ctx.Err(); err != nil {
+			return &validate.Step{Status: validate.StatusError, Detail: err.Error()}
+		}
 		tests, err := s.TestsFor(id)
 		if err != nil {
 			return &validate.Step{Status: validate.StatusError, Detail: err.Error()}
@@ -248,8 +251,14 @@ func (s *Suite) Run(ctx context.Context, e engine.Engine, baseline, candidate in
 				}
 				run++
 				b, err := e.Send(ctx, baseline, stage.Request)
-				if err != nil || b.Event == nil {
-					skipped++
+				if err != nil {
+					return &validate.Step{Status: validate.StatusError, Detail: fmt.Sprintf("%s: baseline: %v", t.ID, err)}
+				}
+				if b.Event == nil {
+					// The baseline logged nothing (the server answered before
+					// the WAF saw the request), so the stage says nothing
+					// about the candidate.
+					unobserved++
 					continue
 				}
 				if !stage.satisfied(b.RuleIDs()) {
@@ -263,8 +272,7 @@ func (s *Suite) Run(ctx context.Context, e engine.Engine, baseline, candidate in
 					return &validate.Step{Status: validate.StatusError, Detail: err.Error()}
 				}
 				if c.Event == nil {
-					skipped++
-					continue
+					return &validate.Step{Status: validate.StatusError, Detail: fmt.Sprintf("%s: the candidate logged no audit entry for a request the baseline logged", t.ID)}
 				}
 				if !stage.satisfied(c.RuleIDs()) {
 					regressions++
@@ -277,6 +285,7 @@ func (s *Suite) Run(ctx context.Context, e engine.Engine, baseline, candidate in
 	st.Metrics["stages_run"] = run
 	st.Metrics["stages_applicable"] = applicable
 	st.Metrics["stages_skipped"] = skipped
+	st.Metrics["stages_unobserved"] = unobserved
 	st.Metrics["regressions"] = regressions
 	switch {
 	case regressions > 0:
