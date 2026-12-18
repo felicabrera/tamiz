@@ -313,12 +313,12 @@ func (d *Docker) roundTrip(ctx context.Context, n int, req Request) (int, error)
 	var b bytes.Buffer
 	fmt.Fprintf(&b, "%s %s %s\r\nHost: %s\r\n", req.Method, req.URI, proto, host)
 	for _, h := range req.Headers {
-		if strings.EqualFold(h.Name, "Host") || strings.EqualFold(h.Name, "Content-Length") || strings.EqualFold(h.Name, "Connection") {
+		if strings.EqualFold(h.Name, "Host") || isFraming(h.Name) {
 			continue
 		}
 		fmt.Fprintf(&b, "%s: %s\r\n", h.Name, h.Value)
 	}
-	if req.Body != "" || req.Method == "POST" || req.Method == "PUT" || req.Method == "PATCH" {
+	if hasBody(req) {
 		fmt.Fprintf(&b, "Content-Length: %d\r\n", len(req.Body))
 	}
 	b.WriteString("Connection: close\r\n\r\n")

@@ -104,6 +104,18 @@ func withoutReserved(hs []auditlog.Header) []auditlog.Header {
 	return out
 }
 
+// isFraming reports headers that the harness sets itself: bodies are sent as
+// plain bytes with their own Content-Length, so a logged Transfer-Encoding or
+// Content-Length must not be replayed.
+func isFraming(name string) bool {
+	return strings.EqualFold(name, "Content-Length") || strings.EqualFold(name, "Transfer-Encoding") || strings.EqualFold(name, "Connection")
+}
+
+// hasBody reports whether a Content-Length is sent.
+func hasBody(r Request) bool {
+	return r.Body != "" || r.Method == "POST" || r.Method == "PUT" || r.Method == "PATCH"
+}
+
 // BlockStatus is the status CRS uses to deny a request.
 const BlockStatus = 403
 

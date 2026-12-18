@@ -165,12 +165,13 @@ func (c *Coraza) Send(_ context.Context, n int, req Request) (*Result, error) {
 	tx.AddRequestHeader("Host", host)
 	req.Headers = withoutReserved(req.Headers)
 	for _, h := range req.Headers {
-		if !strings.EqualFold(h.Name, "Host") {
+		if !strings.EqualFold(h.Name, "Host") && !isFraming(h.Name) {
 			tx.AddRequestHeader(h.Name, h.Value)
 		}
 	}
 	tx.AddRequestHeader(slot.RequestHeader, req.ID)
-	if req.Body != "" {
+	tx.AddRequestHeader("Connection", "close")
+	if hasBody(req) {
 		tx.AddRequestHeader("Content-Length", fmt.Sprint(len(req.Body)))
 	}
 	it := tx.ProcessRequestHeaders()

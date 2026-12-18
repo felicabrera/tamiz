@@ -37,3 +37,14 @@ func TestCompletePrefix(t *testing.T) {
 		t.Fatalf("native prefix %d", n)
 	}
 }
+
+func TestIsFraming(t *testing.T) {
+	for _, n := range []string{"content-length", "Transfer-Encoding", "CONNECTION"} {
+		if !isFraming(n) {
+			t.Errorf("%s is framing", n)
+		}
+	}
+	if isFraming("Content-Type") {
+		t.Error("Content-Type is not framing")
+	}
+}
