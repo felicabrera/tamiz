@@ -46,8 +46,14 @@ func (t Target) Validate() error {
 	if _, err := ParseEngine(string(t.Engine)); err != nil {
 		return err
 	}
-	if _, err := crs.Major(t.CRSVersion); err != nil {
+	major, err := crs.Major(t.CRSVersion)
+	if err != nil {
 		return err
+	}
+	if t.Engine == Coraza && major < 4 {
+		// Verified in the harness: Coraza 3.8.2 rejects the persistent IP
+		// collection that CRS 3.3 uses in REQUEST-910-IP-REPUTATION.conf.
+		return fmt.Errorf("coraza does not support CRS %s (CRS 4 or later is required)", t.CRSVersion)
 	}
 	if t.Paranoia < 1 || t.Paranoia > 4 {
 		return fmt.Errorf("paranoia level %d out of range 1..4", t.Paranoia)

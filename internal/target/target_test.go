@@ -25,4 +25,10 @@ func TestTargetValidate(t *testing.T) {
 	if err := (Target{Engine: Coraza, CRSVersion: "4.25.2", Paranoia: 0}).Validate(); err == nil {
 		t.Error("expected paranoia error")
 	}
+	if err := (Target{Engine: Coraza, CRSVersion: "3.3.10", Paranoia: 1}).Validate(); err == nil {
+		t.Error("coraza with CRS 3 must be rejected")
+	}
+	if err := (Target{Engine: ModSec3, CRSVersion: "3.3.10", Paranoia: 1}).Validate(); err != nil {
+		t.Error(err)
+	}
 }
