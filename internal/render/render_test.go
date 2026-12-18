@@ -1,0 +1,132 @@
+package render
+
+import (
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/felicabrera/tamiz/internal/ir"
+	"github.com/felicabrera/tamiz/internal/target"
+)
+
+func doc(t *testing.T, js string) *ir.Document {
+	t.Helper()
+	d, err := ir.Parse([]byte(js))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return d
+}
+
+func wrap(excl string) string {
+	return `{"schema_version":"0.1.0","decision":"false_positive","rationale":"r","exclusions":[` + excl + `]}`
+}
+
+func TestRenderGlobalTarget(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[942200,942100],"action":"remove_target","target":{"collection":"ARGS","key":"comment"},"scope":{},"justification":"j"}`))
+	out, err := Render(d, Options{Engine: target.ModSec2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "SecRuleUpdateTargetById 942100 \"!ARGS:comment\"\nSecRuleUpdateTargetById 942200 \"!ARGS:comment\"\n"
+	if out.AfterCRS != want || out.BeforeCRS != "" {
+		t.Fatalf("got before=%q after=%q", out.BeforeCRS, out.AfterCRS)
+	}
+}
+
+func TestRenderGlobalRule(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[920350],"action":"remove_rule","scope":{},"justification":"j"}`))
+	out, err := Render(d, Options{Engine: target.Coraza})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.AfterCRS != "SecRuleRemoveById 920350\n" {
+		t.Fatalf("got %q", out.AfterCRS)
+	}
+	codes := map[string]bool{}
+	for _, l := range out.Lints {
+		codes[l.Code] = true
+	}
+	if !codes["global-scope"] || !codes["remove-rule"] {
+		t.Errorf("missing warnings: %+v", out.Lints)
+	}
+}
+
+func TestRenderScopedChain(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[942100],"action":"remove_target","target":{"collection":"ARGS","key":"q"},
+	  "scope":{"path":{"match":"prefix","value":"/search"},"methods":["GET","POST"],"host":"Shop.Example"},"justification":"search box"}`))
+	out, err := Render(d, Options{Engine: target.ModSec3, IDBase: 20000, Comments: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `# Tamiz exclusion 1: search box
+SecRule REQUEST_FILENAME "@beginsWith /search" "id:20000,phase:1,pass,nolog,t:none,chain"
+    SecRule REQUEST_METHOD "@rx ^(?:GET|POST)$" "t:none,chain"
+    SecRule REQUEST_HEADERS:Host "@streq shop.example" "t:none,t:lowercase,ctl:ruleRemoveTargetById=942100;ARGS:q"
+`
+	if out.BeforeCRS != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out.BeforeCRS, want)
+	}
+	if len(out.RuleIDs) != 1 || out.RuleIDs[0] != 20000 {
+		t.Errorf("rule ids %v", out.RuleIDs)
+	}
+}
+
+func TestRenderScopedSingleLink(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[932100,932110],"action":"remove_rule","scope":{"path":{"match":"exact","value":"/api/run"}},"justification":"j"}`))
+	out, err := Render(d, Options{Engine: target.ModSec2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `SecRule REQUEST_FILENAME "@streq /api/run" "id:10000,phase:1,pass,nolog,t:none,ctl:ruleRemoveById=932100,ctl:ruleRemoveById=932110"` + "\n"
+	if out.BeforeCRS != want {
+		t.Fatalf("got %q", out.BeforeCRS)
+	}
+}
+
+func TestRenderRegexKey(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[942100],"action":"remove_target","target":{"collection":"ARGS","key":"^json\\.","key_match":"regex"},"scope":{"methods":["POST"]},"justification":"j"}`))
+	out, err := Render(d, Options{Engine: target.Coraza})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.BeforeCRS, `ctl:ruleRemoveTargetById=942100;ARGS:/^json\./`) {
+		t.Fatalf("got %q", out.BeforeCRS)
+	}
+}
+
+func TestLintBlocksUnsafeKeys(t *testing.T) {
+	cases := []string{
+		`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"a,b"},"scope":{},"justification":"j"}`,
+		`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"/x/"},"scope":{},"justification":"j"}`,
+		`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"a/b","key_match":"regex"},"scope":{},"justification":"j"}`,
+	}
+	for _, c := range cases {
+		_, err := Render(doc(t, wrap(c)), Options{Engine: target.ModSec2})
+		if !errors.Is(err, ErrLint) {
+			t.Errorf("%s: expected ErrLint, got %v", c, err)
+		}
+	}
+}
+
+func TestLintPCREOnlyRegexIsErrorOnCoraza(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"^(?!id)","key_match":"regex"},"scope":{"methods":["GET"]},"justification":"j"}`))
+	if _, err := Render(d, Options{Engine: target.Coraza}); !errors.Is(err, ErrLint) {
+		t.Fatalf("coraza: expected ErrLint, got %v", err)
+	}
+	out, err := Render(d, Options{Engine: target.ModSec2})
+	if err != nil {
+		t.Fatalf("modsec2: lookahead should only warn: %v", err)
+	}
+	if len(out.Lints) == 0 || out.Lints[0].Code != "pcre-only" {
+		t.Errorf("lints %+v", out.Lints)
+	}
+}
+
+func TestNonFalsePositiveRendersNothing(t *testing.T) {
+	d := doc(t, `{"schema_version":"0.1.0","decision":"attack","rationale":"r","exclusions":[]}`)
+	out, err := Render(d, Options{Engine: target.ModSec2})
+	if err != nil || out.BeforeCRS != "" || out.AfterCRS != "" {
+		t.Fatalf("got %+v %v", out, err)
+	}
+}
