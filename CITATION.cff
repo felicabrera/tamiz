@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use Tamiz, its dataset or TamizBench, please cite it as below."
+title: "Tamiz: a small language model for WAF false positive tuning"
+type: software
+authors:
+  - family-names: Cabrera
+    given-names: Felipe
+repository-code: "https://github.com/felicabrera/tamiz"
+license: Apache-2.0
+keywords:
+  - web application firewall
+  - ModSecurity
+  - Coraza
+  - OWASP CRS
+  - small language model
