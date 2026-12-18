@@ -97,7 +97,7 @@ func TestExclusionSchemaExamples(t *testing.T) {
 		"unknown collection": `{"schema_version":"0.1.0","decision":"false_positive","rationale":"r","exclusions":[
 		  {"rule_ids":[1],"action":"remove_target","target":{"collection":"TX"},"scope":{},"justification":"j"}]}`,
 		"wrong version": `{"schema_version":"9.9.9","decision":"attack","rationale":"r","exclusions":[]}`,
-		"extra field": `{"schema_version":"0.1.0","decision":"attack","rationale":"r","exclusions":[],"sql":"x"}`,
+		"extra field":   `{"schema_version":"0.1.0","decision":"attack","rationale":"r","exclusions":[],"sql":"x"}`,
 	}
 	for name, doc := range invalid {
 		if err := Validate(Exclusion, []byte(doc)); err == nil {

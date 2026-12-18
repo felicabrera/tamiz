@@ -18,6 +18,12 @@ linters:
         # The harness writes configuration files and runs engines on purpose.
         - G204
         - G306
+        # Reading files named by the user (audit logs, rules) is the job of
+        # the CLI, and the harness run and CRS cache directories are shared
+        # with the engine containers, which run as other users.
+        - G301
+        - G302
+        - G304
   exclusions:
     rules:
       - path: _test\.go
