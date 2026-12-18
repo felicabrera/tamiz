@@ -11,7 +11,7 @@ ARG NGINX_VERSION
 ARG NGINX_SHA256
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl build-essential autoconf automake libtool \
-      pkg-config libpcre2-dev libxml2-dev libyajl-dev libcurl4-openssl-dev zlib1g-dev \
+      pkg-config libpcre2-dev libxml2-dev libyajl-dev libcurl4-openssl-dev zlib1g-dev libmaxminddb-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 RUN curl -fsSL -o modsecurity.tar.gz \
@@ -27,7 +27,7 @@ RUN curl -fsSL -o modsecurity.tar.gz \
  && mkdir nginx && tar xzf nginx.tar.gz -C nginx --strip-components=1
 WORKDIR /src/modsecurity
 RUN ./configure --prefix=/usr/local/modsecurity --with-pcre2 --with-yajl --with-libxml --with-curl \
-      --without-lua --without-maxmind --without-geoip --without-lmdb --without-ssdeep \
+      --without-lua --with-maxmind --without-geoip --without-lmdb --without-ssdeep \
  && make -j"$(nproc)" \
  && make install \
  && rm -f /usr/local/modsecurity/lib/*.a /usr/local/modsecurity/lib/*.la
@@ -46,7 +46,7 @@ ARG MODSEC3_VERSION
 ARG MODSEC_NGINX_VERSION
 ARG NGINX_VERSION
 RUN apt-get update \
- && apt-get install -y --no-install-recommends libpcre2-8-0 libxml2 libyajl2 libcurl4t64 zlib1g procps \
+ && apt-get install -y --no-install-recommends libpcre2-8-0 libxml2 libyajl2 libcurl4t64 zlib1g libmaxminddb0 procps \
  && rm -rf /var/lib/apt/lists/* \
  && useradd --system --no-create-home --shell /usr/sbin/nologin nginx
 COPY --from=build /usr/local/modsecurity /usr/local/modsecurity
