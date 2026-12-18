@@ -130,3 +130,50 @@ func TestNonFalsePositiveRendersNothing(t *testing.T) {
 		t.Fatalf("got %+v %v", out, err)
 	}
 }
+
+func TestUnsafeValuesAreRejected(t *testing.T) {
+	cases := map[string]string{
+		"macro in exact path":    `{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"exact","value":"/a%{REQUEST_URI}"}},"justification":"j"}`,
+		"backslash in prefix":    `{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"prefix","value":"/a\\"}},"justification":"j"}`,
+		"quote in regex path":    `{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"regex","value":"^/a\""}},"justification":"j"}`,
+		"trailing escape regex":  `{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"regex","value":"^/a\\"}},"justification":"j"}`,
+		"backslash in exact key": `{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"a\\"},"scope":{},"justification":"j"}`,
+		"trailing escape key":    `{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"a\\","key_match":"regex"},"scope":{"methods":["GET"]},"justification":"j"}`,
+	}
+	for name, c := range cases {
+		if _, err := Render(doc(t, wrap(c)), Options{Engine: target.ModSec2}); !errors.Is(err, ErrLint) {
+			t.Errorf("%s: expected ErrLint, got %v", name, err)
+		}
+	}
+}
+
+func TestBroadPathWarns(t *testing.T) {
+	for _, c := range []string{
+		`{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"regex","value":".*"}},"justification":"j"}`,
+		`{"rule_ids":[1],"action":"remove_rule","scope":{"path":{"match":"prefix","value":"/"}},"justification":"j"}`,
+	} {
+		out, err := Render(doc(t, wrap(c)), Options{Engine: target.ModSec2})
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := false
+		for _, l := range out.Lints {
+			found = found || l.Code == "broad-path"
+		}
+		if !found {
+			t.Errorf("%s: no broad-path warning in %+v", c, out.Lints)
+		}
+	}
+}
+
+func TestCommentCannotContinue(t *testing.T) {
+	d := doc(t, wrap(`{"rule_ids":[1],"action":"remove_rule","scope":{"methods":["GET"]},"justification":"ends in a backslash \\"}`))
+	out, err := Render(d, Options{Engine: target.ModSec2, Comments: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, _, _ := strings.Cut(out.BeforeCRS, "\n")
+	if strings.HasSuffix(first, "\\") {
+		t.Fatalf("comment ends in a backslash: %q", first)
+	}
+}

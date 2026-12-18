@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/felicabrera/tamiz/internal/ir"
 	"github.com/felicabrera/tamiz/internal/target"
@@ -160,9 +161,13 @@ func transform(variable string) string {
 	return "t:none"
 }
 
+// pathOperator builds the operator for a path scope. Lints reject the unsafe
+// characters first; the check here keeps Render safe if it is called on a
+// document whose lints were not run.
 func pathOperator(p *ir.PathScope) (string, error) {
-	if strings.ContainsAny(p.Value, "\"\r\n") {
-		return "", fmt.Errorf("path %q contains a character that cannot be quoted", p.Value)
+	if strings.ContainsAny(p.Value, "\"\r\n") || strings.Contains(p.Value, "%{") || endsWithEscape(p.Value) ||
+		(p.Match != ir.MatchRegex && strings.ContainsAny(p.Value, unsafePathChars)) {
+		return "", fmt.Errorf("path %q contains a character that cannot be written safely", p.Value)
 	}
 	switch p.Match {
 	case ir.MatchExact:
@@ -213,6 +218,20 @@ func targetString(t *ir.Target) (string, error) {
 	}
 }
 
+// oneLine makes free text safe for a SecLang comment: one line, printable
+// characters only, and no backslash, since a trailing backslash would continue
+// the comment onto the next directive.
 func oneLine(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '\\':
+			return '/'
+		case unicode.IsSpace(r):
+			return ' '
+		case !unicode.IsPrint(r):
+			return -1
+		}
+		return r
+	}, s)
 	return strings.Join(strings.Fields(s), " ")
 }

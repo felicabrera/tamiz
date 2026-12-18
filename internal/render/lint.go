@@ -29,8 +29,35 @@ type Lint struct {
 var pcreOnly = regexp.MustCompile(`\(\?<?[=!]|\\[1-9]|\(\?>|[*+?}]\+`)
 
 // Characters that cannot appear in a target key because they delimit
-// variables, actions or ctl arguments in SecLang.
+// variables, actions or ctl arguments in SecLang. A backslash could escape the
+// closing quote of the directive. Regex keys may contain backslashes; see
+// endsWithEscape.
 const unsafeKeyChars = ",;|\"' \t\r\n"
+
+// Characters rejected in exact and prefix path values: quotes and backslashes
+// would change the quoting of the operator argument, and % could start a
+// macro (%{...}) that the engine expands at runtime.
+const unsafePathChars = "\"\\%\r\n"
+
+// endsWithEscape reports whether s ends in an odd number of backslashes, which
+// would escape the character that follows it in the rendered directive.
+func endsWithEscape(s string) bool {
+	n := 0
+	for i := len(s) - 1; i >= 0 && s[i] == '\\'; i-- {
+		n++
+	}
+	return n%2 == 1
+}
+
+// broadRegex reports whether a path regex matches the root path or the empty
+// string, which makes a scoped exclusion close to global.
+func broadRegex(re string) bool {
+	c, err := regexp.Compile(re)
+	if err != nil {
+		return false
+	}
+	return c.MatchString("") || c.MatchString("/")
+}
 
 // Lints checks an IR document against a target. Errors block rendering.
 func Lints(d *ir.Document, eng target.Engine) []Lint {
@@ -41,7 +68,7 @@ func Lints(d *ir.Document, eng target.Engine) []Lint {
 	for i, e := range d.Exclusions {
 		p := fmt.Sprintf("exclusions[%d]", i)
 		if t := e.Target; t != nil && t.Key != "" {
-			if strings.ContainsAny(t.Key, unsafeKeyChars) {
+			if strings.ContainsAny(t.Key, unsafeKeyChars) || (!t.KeyIsRegex() && strings.Contains(t.Key, "\\")) {
 				add(LevelError, "unsafe-key", "%s: key %q contains a character that cannot be written in a SecLang target", p, t.Key)
 			}
 			if !t.KeyIsRegex() && strings.HasPrefix(t.Key, "/") && strings.HasSuffix(t.Key, "/") {
@@ -52,14 +79,25 @@ func Lints(d *ir.Document, eng target.Engine) []Lint {
 				if strings.Contains(t.Key, "/") {
 					add(LevelError, "unsafe-key", "%s: regex key %q contains a slash, which ends a SecLang regex target", p, t.Key)
 				}
+				if endsWithEscape(t.Key) || strings.Contains(t.Key, "%{") {
+					add(LevelError, "unsafe-key", "%s: regex key %q ends in a backslash or contains a macro", p, t.Key)
+				}
 			}
 		}
 		if ps := e.Scope.Path; ps != nil {
 			if ps.Match == ir.MatchRegex {
 				out = append(out, regexLints(p+" path", ps.Value, eng)...)
+				if strings.ContainsAny(ps.Value, "\"\r\n") || strings.Contains(ps.Value, "%{") || endsWithEscape(ps.Value) {
+					add(LevelError, "unsafe-path", "%s: path regex %q contains a quote, a line break, a macro or a trailing backslash", p, ps.Value)
+				}
+				if broadRegex(ps.Value) {
+					add(LevelWarning, "broad-path", "%s: path regex %q matches the root path", p, ps.Value)
+				}
+			} else if strings.ContainsAny(ps.Value, unsafePathChars) {
+				add(LevelError, "unsafe-path", "%s: path %q contains a quote, a backslash, a %% sign or a line break", p, ps.Value)
 			}
-			if strings.ContainsAny(ps.Value, "\r\n") {
-				add(LevelError, "unsafe-path", "%s: path contains a line break", p)
+			if ps.Match == ir.MatchPrefix && ps.Value == "/" {
+				add(LevelWarning, "broad-path", "%s: prefix / matches every path", p)
 			}
 		}
 		if e.Scope.Global() {
