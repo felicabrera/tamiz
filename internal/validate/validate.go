@@ -260,6 +260,8 @@ type probe struct {
 	label   string
 	family  string
 	request engine.Request
+	// loc is where the payload was injected.
+	loc Location
 }
 
 func (r *Runner) stepSecurity(ctx context.Context, p *pending, base []*engine.Result) *Step {
@@ -271,13 +273,23 @@ func (r *Runner) stepSecurity(ctx context.Context, p *pending, base []*engine.Re
 		st.Detail = "no injectable location for the excluded targets"
 		return st
 	}
-	var inTotal, inKept, outTotal, outKept, ignored float64
+	// A probe carries the false positive request too, so whether it is
+	// blocked can depend on the false positive and not on the attack. A probe
+	// therefore counts only when the baseline detects the attack at the
+	// injected location, and an out-of-scope probe fails when the candidate
+	// loses any of those detections: the exclusion reaches past its scope.
+	var inTotal, inKept, outTotal, outKept, ignored, unobserved float64
 	for _, pr := range probes {
 		b, err := r.Engine.Send(ctx, BaselineSlot, pr.request)
 		if err != nil {
 			return &Step{Status: StatusError, Detail: err.Error()}
 		}
-		if !b.Blocked {
+		if b.Event == nil {
+			unobserved++
+			continue
+		}
+		bd := detectionsAt(b, pr.loc)
+		if len(bd) == 0 {
 			ignored++
 			continue
 		}
@@ -285,38 +297,79 @@ func (r *Runner) stepSecurity(ctx context.Context, p *pending, base []*engine.Re
 		if err != nil {
 			return &Step{Status: StatusError, Detail: err.Error()}
 		}
+		cd := detectionsAt(c, pr.loc)
 		if pr.kind == "in_scope" {
 			inTotal++
-			if c.Blocked {
+			if len(cd) > 0 {
 				inKept++
 			}
 			continue
 		}
 		outTotal++
-		if c.Blocked {
+		var lost []int
+		for _, id := range bd {
+			if !slices.Contains(cd, id) {
+				lost = append(lost, id)
+			}
+		}
+		if len(lost) == 0 {
 			outKept++
 			continue
 		}
 		st.Status = StatusFail
-		st.Evidence = append(st.Evidence, Evidence{Kind: pr.kind, Probe: pr.label, Status: c.Status, Blocked: boolp(false), BaselineBlocked: boolp(true), RuleIDs: attackRules(b),
-			Message: "out-of-scope attack no longer blocked"})
+		st.Evidence = append(st.Evidence, Evidence{Kind: pr.kind, Probe: pr.label, Status: c.Status, Blocked: boolp(c.Blocked), BaselineBlocked: boolp(b.Blocked), RuleIDs: lost,
+			Message: "detection at " + pr.loc.String() + " lost outside the exclusion's scope"})
 	}
 	st.Metrics["out_of_scope_probes"] = outTotal
-	st.Metrics["out_of_scope_blocked"] = outKept
+	st.Metrics["out_of_scope_kept"] = outKept
 	st.Metrics["in_scope_probes"] = inTotal
-	st.Metrics["in_scope_blocked"] = inKept
-	st.Metrics["baseline_not_blocked"] = ignored
+	st.Metrics["in_scope_detected"] = inKept
+	st.Metrics["baseline_not_detected"] = ignored
+	st.Metrics["baseline_unobserved"] = unobserved
 	if inTotal > 0 {
 		st.Metrics["in_scope_retention"] = inKept / inTotal
 	}
 	if outTotal == 0 && st.Status == StatusPass {
 		st.Status = StatusSkipped
-		st.Detail = "the baseline blocked no out-of-scope probe"
+		st.Detail = "the baseline detected no out-of-scope probe"
 	} else if st.Status == StatusFail {
-		st.Detail = fmt.Sprintf("%d of %d out-of-scope attacks are no longer blocked", int(outTotal-outKept), int(outTotal))
+		st.Detail = fmt.Sprintf("%d of %d out-of-scope attacks lost a detection", int(outTotal-outKept), int(outTotal))
 	}
 	st.DurationMS = ms(time.Since(t0))
 	return st
+}
+
+// detectionsAt returns the detection rules (attackRules) that matched at loc.
+func detectionsAt(r *engine.Result, loc Location) []int {
+	if r == nil || r.Event == nil {
+		return nil
+	}
+	want := normalLocation(loc)
+	keep := attackRules(r)
+	var out []int
+	for _, m := range r.Event.Matches {
+		if m.Target == "" || !slices.Contains(keep, m.RuleID) || slices.Contains(out, m.RuleID) {
+			continue
+		}
+		if normalLocation(parseLocation(m.Target)) == want {
+			out = append(out, m.RuleID)
+		}
+	}
+	return out
+}
+
+// normalLocation folds the collection variants engines report for one
+// argument (ARGS, ARGS_GET, ARGS_POST) and compares keys without case, as
+// header names are reported in different cases by different engines.
+func normalLocation(l Location) Location {
+	c := l.Collection
+	switch c {
+	case "ARGS_GET", "ARGS_POST":
+		c = "ARGS"
+	case "ARGS_GET_NAMES", "ARGS_POST_NAMES":
+		c = "ARGS_NAMES"
+	}
+	return Location{Collection: c, Key: strings.ToLower(l.Key)}
 }
 
 // probes builds attack requests from each false positive request: in scope
@@ -332,10 +385,11 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 			out = append(out, pr)
 		}
 	}
-	for ri, req := range p.c.Requests {
+	for ri, orig := range p.c.Requests {
 		if ri >= len(base) {
 			break
 		}
+		req := neutralize(orig, base[ri]) //nolint:gosec // ri < len(base) is checked above
 		for _, e := range p.c.Document.Exclusions {
 			families := r.Corpus.Families(r.Index, e.RuleIDs)
 			for _, loc := range locations(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
@@ -347,22 +401,22 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 							continue
 						}
 						label := fmt.Sprintf("%s %s=%q", fam, loc, payload)
-						add(probe{"in_scope", label, fam, in})
+						add(probe{"in_scope", label, fam, in, loc})
 						if hasSibling {
 							if s, ok := Inject(req, sib, payload); ok {
-								add(probe{"sibling", fmt.Sprintf("%s %s=%q", fam, sib, payload), fam, s})
+								add(probe{"sibling", fmt.Sprintf("%s %s=%q", fam, sib, payload), fam, s, sib})
 							}
 						}
 						if oc, ok := otherCollection(e, loc); ok {
 							if s, ok := Inject(req, oc, payload); ok {
-								add(probe{"other_collection", fmt.Sprintf("%s %s=%q", fam, oc, payload), fam, s})
+								add(probe{"other_collection", fmt.Sprintf("%s %s=%q", fam, oc, payload), fam, s, oc})
 							}
 						}
 						if other, ok := otherPath(e.Scope); ok {
-							add(probe{"other_path", label + " at " + other, fam, WithPath(in, other)})
+							add(probe{"other_path", label + " at " + other, fam, WithPath(in, other), loc})
 						}
 						if m, ok := otherMethod(e.Scope); ok {
-							add(probe{"other_method", label + " via " + m, fam, WithMethod(in, m)})
+							add(probe{"other_method", label + " via " + m, fam, WithMethod(in, m), loc})
 						}
 					}
 				}
@@ -370,6 +424,34 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 		}
 	}
 	return out
+}
+
+// neutralValue replaces matched values in probe requests.
+const neutralValue = "tamiz"
+
+// neutralize replaces every value that a detection rule matched on the
+// baseline with a neutral value. A CRS rule reports one match per
+// transaction, so a false positive value left in a probe would hide the
+// probe's own detection by the same rule, and its score could block the
+// probe on its own.
+func neutralize(req engine.Request, base *engine.Result) engine.Request {
+	if base == nil || base.Event == nil {
+		return req
+	}
+	keep := attackRules(base)
+	for _, m := range base.Event.Matches {
+		if m.Target == "" || !slices.Contains(keep, m.RuleID) {
+			continue
+		}
+		loc := parseLocation(m.Target)
+		if loc.Key == "" {
+			continue
+		}
+		if r, ok := Inject(req, loc, neutralValue); ok {
+			req = r
+		}
+	}
+	return req
 }
 
 // locations are where the excluded rules matched on the baseline, plus the

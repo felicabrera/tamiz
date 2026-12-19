@@ -177,3 +177,35 @@ func metrics(s *Step) map[string]float64 {
 	}
 	return s.Metrics
 }
+
+// A false positive that blocks on its own (920273 scores 5 at PL4) must not
+// make out-of-scope probes look blocked by the attack. When the security step
+// compared blocks, the narrow exclusion failed because a cookie payload that
+// no rule detects had been blocked by the false positive alone; it now
+// compares detections at the injected location. The neutralization of
+// matched values is covered by global-rule-removal in TestValidateCandidates.
+func TestSecurityWhenTheFalsePositiveBlocksAlone(t *testing.T) {
+	ix := setup(t, "4.31.0")
+	req := engine.Request{Method: "GET", URI: "/api/assets/0b6c3f5e-2d4a-4c1e-9f7b-8a1d2e3f4a5b/thumbnail?size=thumbnail&c=JPcJDQKIiI%2BXZ3d4eHd%2Fd4dnd3B4CHg%3D",
+		Headers: []auditlog.Header{{Name: "Host", Value: "photos.example"}, {Name: "Accept", Value: "image/webp,*/*"}, {Name: "User-Agent", Value: "Mozilla/5.0 (tamiz harness)"}}}
+	narrow := doc(ir.Exclusion{RuleIDs: []int{920273}, Action: ir.RemoveTarget, Target: &ir.Target{Collection: "ARGS", Key: "c", KeyMatch: ir.MatchExact},
+		Scope: ir.Scope{Path: &ir.PathScope{Match: ir.MatchRegex, Value: "^/api/assets/[0-9a-f-]{36}/thumbnail$"}, Methods: []string{"GET"}}})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	for _, e := range engines(t) {
+		t.Run(string(e.Kind()), func(t *testing.T) {
+			r := &Runner{Engine: e, Index: ix}
+			v, err := r.Validate(ctx, Case{ID: "thumbnail", Target: target.Target{Engine: e.Kind(), CRSVersion: "4.31.0", Paranoia: 4}, Document: narrow, Requests: []engine.Request{req}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !v.Passed {
+				b, _ := json.Marshal(v)
+				t.Fatalf("narrow exclusion did not pass: %s", b)
+			}
+			if m := v.Steps.Security.Metrics; m["out_of_scope_probes"] == 0 {
+				t.Fatalf("no out-of-scope probe was checked: %v", m)
+			}
+		})
+	}
+}

@@ -118,3 +118,28 @@ func TestOtherPathWithPCRERegex(t *testing.T) {
 		t.Error("a regex Go cannot compile must still get an other-path probe")
 	}
 }
+
+// Values matched on the baseline are neutralized in probe requests, so a
+// false positive cannot hide or cause the detections a probe checks.
+func TestNeutralize(t *testing.T) {
+	req := engine.Request{Method: "GET", URI: "/a?c=x%2By&d=keep", Headers: []auditlog.Header{{Name: "Referer", Value: "https://x/?q=[1]"}}}
+	base := &engine.Result{Event: &auditlog.Event{Matches: []auditlog.Match{
+		{RuleID: 920273, Target: "ARGS:c"},
+		{RuleID: 942432, Target: "REQUEST_HEADERS:referer"},
+		{RuleID: 949110, Target: "TX:BLOCKING_INBOUND_ANOMALY_SCORE"},
+		{RuleID: 920300},
+	}}}
+	got := neutralize(req, base)
+	if got.URI != "/a?c=tamiz&d=keep" {
+		t.Fatalf("uri %q", got.URI)
+	}
+	if len(got.Headers) != 1 || got.Headers[0].Value != "tamiz" {
+		t.Fatalf("headers %+v", got.Headers)
+	}
+	if req.URI != "/a?c=x%2By&d=keep" || req.Headers[0].Value != "https://x/?q=[1]" {
+		t.Fatal("the original request was modified")
+	}
+	if r := neutralize(req, nil); r.URI != req.URI {
+		t.Fatal("nil baseline changed the request")
+	}
+}
