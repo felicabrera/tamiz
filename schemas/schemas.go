@@ -20,6 +20,7 @@ const (
 	Exclusion = "exclusion.schema.json"
 	Event     = "event.schema.json"
 	Verdict   = "verdict.schema.json"
+	Case      = "case.schema.json"
 )
 
 var (
@@ -35,6 +36,7 @@ func load() {
 		errInit = err
 		return
 	}
+	urls := map[string]string{}
 	for _, e := range entries {
 		b, err := files.ReadFile(e.Name())
 		if err != nil {
@@ -46,14 +48,24 @@ func load() {
 			errInit = fmt.Errorf("%s: %w", e.Name(), err)
 			return
 		}
-		if err := c.AddResource(e.Name(), doc); err != nil {
+		// Register each schema under its $id so that a $ref from one schema to
+		// another ("exclusion.schema.json") resolves against the referring
+		// schema's $id.
+		url := e.Name()
+		if m, ok := doc.(map[string]any); ok {
+			if id, ok := m["$id"].(string); ok && id != "" {
+				url = id
+			}
+		}
+		if err := c.AddResource(url, doc); err != nil {
 			errInit = err
 			return
 		}
+		urls[e.Name()] = url
 	}
 	compiled = map[string]*jsonschema.Schema{}
 	for _, e := range entries {
-		s, err := c.Compile(e.Name())
+		s, err := c.Compile(urls[e.Name()])
 		if err != nil {
 			errInit = fmt.Errorf("%s: %w", e.Name(), err)
 			return
@@ -102,4 +114,17 @@ func Version(name string) (string, error) {
 		return "", fmt.Errorf("%s declares no schema_version const", name)
 	}
 	return s.Properties.SchemaVersion.Const, nil
+}
+
+// Names returns the file names of all embedded schemas, sorted.
+func Names() []string {
+	entries, err := files.ReadDir(".")
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, e.Name())
+	}
+	return out
 }

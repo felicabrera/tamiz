@@ -21,7 +21,7 @@ type lockEntry struct {
 // not. After bumping the version, run: go test ./schemas -update
 func TestSchemaLock(t *testing.T) {
 	current := map[string]lockEntry{}
-	for _, name := range []string{Exclusion, Event, Verdict} {
+	for _, name := range Names() {
 		raw, err := Raw(name)
 		if err != nil {
 			t.Fatal(err)

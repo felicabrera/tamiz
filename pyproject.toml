@@ -14,6 +14,7 @@ dev = [
   "jsonschema>=4.23",
   "pyright>=1.1.400",
   "pytest>=8.3",
+  "referencing>=0.36",
   "ruff>=0.12",
   "types-jsonschema>=4.23",
 ]

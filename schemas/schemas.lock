@@ -1,4 +1,8 @@
 {
+  "case.schema.json": {
+    "version": "0.1.0",
+    "sha256": "5b1ec022ee2874b5528f1649ff976af0279e23eda1c92c570e0ea3bdfb8bac64"
+  },
   "event.schema.json": {
     "version": "0.1.0",
     "sha256": "cc8a35daf92f2116f45bb4a4603f6ed56aacb27cb9553472fd53b7839b7bfd7d"
