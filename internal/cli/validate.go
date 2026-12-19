@@ -24,17 +24,19 @@ func newValidateCmd(stdin io.Reader) *cobra.Command {
 		targetName   string
 		exclusion    string
 		events       []string
+		requestsFile string
 		harnessFlag  string
 		noRegression bool
 		maxTests     int
 		timeout      time.Duration
 	)
 	cmd := &cobra.Command{
-		Use:   "validate --target TARGET --exclusion FILE [audit-log...]",
+		Use:   "validate --target TARGET --exclusion FILE [--requests FILE | audit-log...]",
 		Short: "Validate an exclusion against a real engine and print a verdict",
 		Long: `Validate an exclusion document against one engine of the harness. The false
 positive requests are the requests of the given audit log entries (all of them,
-or those selected with --event). The verdict (schemas/verdict.schema.json) is
+or those selected with --event), or the requests read with --requests in the
+input format of tamiz replay. The verdict (schemas/verdict.schema.json) is
 printed on stdout. The exit code is 0 when the candidate passes, 2 when it
 does not, and 1 on errors.
 
@@ -55,16 +57,37 @@ is downloaded to the harness cache on first use.`,
 			if err != nil {
 				return err
 			}
-			if exclusion == "-" && (len(args) == 0 || slices.Contains(args, "-")) {
-				return fmt.Errorf("standard input cannot hold both the exclusion and the audit log")
-			}
-			evs, err := readEvents(args, stdin, cmd.ErrOrStderr())
-			if err != nil {
-				return err
-			}
-			reqs, err := requestsFrom(evs, events, cmd.ErrOrStderr())
-			if err != nil {
-				return err
+			var (
+				reqs []engine.Request
+				id   string
+			)
+			if requestsFile != "" {
+				if len(args) > 0 || len(events) > 0 {
+					return fmt.Errorf("--requests cannot be combined with audit logs or --event")
+				}
+				if exclusion == "-" && requestsFile == "-" {
+					return fmt.Errorf("standard input cannot hold both the exclusion and the requests")
+				}
+				in, err := readReplayInputs([]string{requestsFile}, stdin)
+				if err != nil {
+					return err
+				}
+				for _, r := range in {
+					reqs = append(reqs, toEngineRequest(r.Request))
+				}
+				id = in[0].ID
+			} else {
+				if exclusion == "-" && (len(args) == 0 || slices.Contains(args, "-")) {
+					return fmt.Errorf("standard input cannot hold both the exclusion and the audit log")
+				}
+				evs, err := readEvents(args, stdin, cmd.ErrOrStderr())
+				if err != nil {
+					return err
+				}
+				if reqs, err = requestsFrom(evs, events, cmd.ErrOrStderr()); err != nil {
+					return err
+				}
+				id = caseID(evs, events)
 			}
 
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
@@ -86,7 +109,7 @@ is downloaded to the harness cache on first use.`,
 			if !noRegression {
 				r.Regression = &regression.Suite{Dir: crsDir, MaxTestsPerRule: maxTests}
 			}
-			v, err := r.Validate(ctx, validate.Case{ID: caseID(evs, events), Target: tg, Document: doc, Requests: reqs})
+			v, err := r.Validate(ctx, validate.Case{ID: id, Target: tg, Document: doc, Requests: reqs})
 			if err != nil {
 				return err
 			}
@@ -106,6 +129,7 @@ is downloaded to the harness cache on first use.`,
 	f.StringVarP(&targetName, "target", "t", "", "engine/crs-VERSION/plN (required)")
 	f.StringVarP(&exclusion, "exclusion", "x", "", "exclusion document, or - for stdin (required)")
 	f.StringSliceVar(&events, "event", nil, "transaction id of an audit log entry to replay (repeatable; default all)")
+	f.StringVar(&requestsFile, "requests", "", "JSON lines of requests to replay, as read by tamiz replay, instead of audit logs")
 	f.StringVar(&harnessFlag, "harness", "", "harness directory (default ./harness)")
 	f.BoolVar(&noRegression, "no-regression", false, "skip the CRS regression tests (step d)")
 	f.IntVar(&maxTests, "max-tests-per-rule", 0, "bound the regression tests per rule (0: all)")
@@ -139,11 +163,7 @@ func requestsFrom(evs []*auditlog.Event, ids []string, stderr io.Writer) ([]engi
 		if e.Request.BodyTruncated {
 			_, _ = fmt.Fprintf(stderr, "tamiz: warning: entry %s has a truncated body; the replay may differ\n", e.TransactionID)
 		}
-		version := e.Request.Protocol
-		if version != "HTTP/1.0" {
-			version = ""
-		}
-		out = append(out, engine.Request{Method: e.Request.Method, URI: e.Request.URI, Headers: e.Request.Headers, Body: e.Request.Body, Version: version})
+		out = append(out, toEngineRequest(e.Request))
 	}
 	for _, id := range ids {
 		if !found[id] {
@@ -154,6 +174,15 @@ func requestsFrom(evs []*auditlog.Event, ids []string, stderr io.Writer) ([]engi
 		return nil, fmt.Errorf("no audit log entry to replay")
 	}
 	return out, nil
+}
+
+// toEngineRequest converts a logged request into one the harness sends.
+func toEngineRequest(r auditlog.Request) engine.Request {
+	version := r.Protocol
+	if version != "HTTP/1.0" {
+		version = ""
+	}
+	return engine.Request{Method: r.Method, URI: r.URI, Headers: r.Headers, Body: r.Body, Version: version}
 }
 
 func caseID(evs []*auditlog.Event, ids []string) string {

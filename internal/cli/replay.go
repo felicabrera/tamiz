@@ -109,12 +109,7 @@ TARGET is engine/crs-VERSION/plN, as for tamiz validate.`,
 
 func replayOne(ctx context.Context, eng engine.Engine, in replayInput) ReplayResult {
 	out := ReplayResult{ID: in.ID}
-	version := in.Request.Protocol
-	if version != "HTTP/1.0" {
-		version = ""
-	}
-	req := engine.Request{Method: in.Request.Method, URI: in.Request.URI, Headers: in.Request.Headers, Body: in.Request.Body, Version: version}
-	res, err := eng.Send(ctx, 0, req)
+	res, err := eng.Send(ctx, 0, toEngineRequest(in.Request))
 	if err != nil {
 		out.Error = err.Error()
 		return out
