@@ -152,6 +152,15 @@ func TestParseMessageLine(t *testing.T) {
 	}
 }
 
+// ModSecurity 2 words @validateByteRange matches without "at" or a
+// "found within" data field (seen with CRS 920273).
+func TestByteRangeTarget(t *testing.T) {
+	m, ok := parseMessageLine(`Warning. Found 2 byte(s) in ARGS:c outside range: 38,44-46,48-58,61,65-90,95,97-122. [file "/crs/x.conf"] [line "1"] [id "920273"] [data "ARGS:c=a b"] [severity "CRITICAL"]`)
+	if !ok || m.Target != "ARGS:c" {
+		t.Fatalf("%+v", m)
+	}
+}
+
 func TestTruncatedNativeEntry(t *testing.T) {
 	in := "--abc-A--\n[18/Dec/2026:22:37:03 +0000] X 1.2.3.4 1 5.6.7.8 80\n--abc-B--\nGET / HTTP/1.1\n"
 	evs, perr, err := ReadAll(strings.NewReader(in), "x")

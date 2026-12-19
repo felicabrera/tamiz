@@ -144,8 +144,10 @@ var (
 	reDataWithin = regexp.MustCompile(`found within ((?:[A-Z_]+)(?::[^\s]*?)?): (.*)$`)
 	reAgainstVar = regexp.MustCompile("against variable `([^']+)'")
 	reAt         = regexp.MustCompile(` at ([A-Z_]+(?::\S*?)?)\.?$`)
-	reCRS        = regexp.MustCompile(`OWASP_CRS/(\d+\.\d+\.\d+)`)
-	rePL         = regexp.MustCompile(`^paranoia-level/(\d)$`)
+	// ModSecurity 2 @validateByteRange: "Found 2 byte(s) in ARGS:c outside range: ...".
+	reByteRange = regexp.MustCompile(`byte\(s\) in ([A-Z_]+(?::\S*?)?) outside range`)
+	reCRS       = regexp.MustCompile(`OWASP_CRS/(\d+\.\d+\.\d+)`)
+	rePL        = regexp.MustCompile(`^paranoia-level/(\d)$`)
 )
 
 // finish derives target, matched value and paranoia level when the engine
@@ -155,6 +157,8 @@ func (m *Match) finish(matchText string) {
 		if sm := reAgainstVar.FindStringSubmatch(matchText); sm != nil {
 			m.Target = sm[1]
 		} else if sm := reAt.FindStringSubmatch(matchText); sm != nil {
+			m.Target = sm[1]
+		} else if sm := reByteRange.FindStringSubmatch(matchText); sm != nil {
 			m.Target = sm[1]
 		}
 	}
