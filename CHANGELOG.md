@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.2.0](https://github.com/felicabrera/tamiz/compare/v0.1.0...v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **cli:** add replay command to run requests against plain CRS ([0960d1f](https://github.com/felicabrera/tamiz/commit/0960d1fb57294d8a6657d312c1173252077451b5))
+* **cli:** read replay-format requests in validate with --requests ([b67b81e](https://github.com/felicabrera/tamiz/commit/b67b81e0a793a840919b62210bd8bcd4e254e2c7))
+* **schemas:** add the TamizBench case schema ([faaa6b9](https://github.com/felicabrera/tamiz/commit/faaa6b93a3fb10a7d2226a2d84ad855cd4bc99e2))
+
+
+### Bug Fixes
+
+* **auditlog:** extract the target of byte range matches on ModSecurity 2 ([64e2ca8](https://github.com/felicabrera/tamiz/commit/64e2ca8288085b35f8ab65d5dac82054f8a8db01))
+* **validate:** compare detections at the injected location in the security step ([dad200f](https://github.com/felicabrera/tamiz/commit/dad200f920fa0a0e14ffe2e928e57a64c28f9bcc))
+
 ## 0.1.0 (2026-12-18)
 
 
