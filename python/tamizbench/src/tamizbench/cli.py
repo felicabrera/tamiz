@@ -148,7 +148,7 @@ def cmd_select(a: argparse.Namespace) -> int:
     # Cases the operator already labeled stay selected even if the caps change.
     chosen += [c for c in candidates if c["id"] in previous and c["id"] not in chosen_ids]
     write_csv(work / "review.csv", selection.review_rows(chosen, clusters, previous))
-    bench = selection.labeled(chosen, previous)
+    bench = selection.balance(selection.labeled(chosen, previous), a.max_attack_share)
     write_jsonl(work / "bench.jsonl", bench)
     proposals = Counter(clusters[c["id"]]["proposal"] for c in chosen)
     labels = Counter(c["label"]["decision"] for c in bench)
@@ -189,6 +189,12 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--fp-per-rules", type=int, default=4, help="false positive cases per rule set")
     s.add_argument("--attack-per-rules", type=int, default=2, help="attack cases per rule set")
     s.add_argument("--review-per-rules", type=int, default=2, help="unsure cases per rule set")
+    s.add_argument(
+        "--max-attack-share",
+        type=float,
+        default=0.5,
+        help="largest share of attacks in bench.jsonl",
+    )
     s.set_defaults(func=cmd_select)
     a = p.parse_args(argv)
     return int(a.func(a))

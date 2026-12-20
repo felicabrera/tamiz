@@ -95,7 +95,10 @@ _URL_HOST = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{1,15}://(?:[^/\s?#@]*@)?)([a-z0
 # Argument names that carry personal data or free text written by a person.
 FREE_TEXT_ARG = re.compile(
     r"(?i)(name|mail|phone|tel|mobile|message|msg|comment|address|subject|text|content|body"
-    r"|user|login|nick|company|city|zip|postal)"
+    r"|user|login|nick|company|city|zip|postal"
+    # Spanish and Portuguese contact form fields.
+    r"|nombre|nome|apellido|sobrenome|correo|telefono|tel[eé]fono|celular|mensaje|mensagem"
+    r"|comentario|coment[aá]rio|direcci[oó]n|endere[cç]o|asunto|assunto|empresa|ciudad|cidade)"
 )
 
 

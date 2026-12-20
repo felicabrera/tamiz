@@ -216,3 +216,10 @@ def test_json_keys_numbers_and_arrays_under_personal_keys() -> None:
     assert not any("jane.doe" in k for k in doc)
     assert doc["count"] == 3
     assert doc["order"] != 12345678
+
+
+def test_spanish_contact_fields_are_scrambled_even_when_matched() -> None:
+    q = sanitizer().query("mensaje=Hola+Juan&empresa=Acme", frozenset({"mensaje"}))
+    assert "Hola" not in q
+    assert "Juan" not in q
+    assert "Acme" not in q
