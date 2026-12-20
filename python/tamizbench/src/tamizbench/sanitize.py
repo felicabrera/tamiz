@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import re
 from dataclasses import dataclass, field
 from typing import Any, cast
@@ -19,29 +20,62 @@ from urllib.parse import quote, unquote
 
 VERSION = "tamizbench-sanitizer/0.1.0"
 
-# Headers that identify the client or the network path. They are dropped unless
-# a rule matched them, in which case their value is sanitized like any other.
-IDENTITY_HEADERS = frozenset(
+# Headers that are kept when no rule matched them. They describe the client
+# software and the request format, not the person or the network path. Any
+# other header is dropped unless a rule matched it, in which case its value is
+# sanitized like any other value.
+SAFE_HEADERS = frozenset(
     {
-        "authorization",
-        "cf-connecting-ip",
-        "cf-ipcountry",
-        "cf-ray",
-        "cf-worker",
-        "forwarded",
-        "true-client-ip",
-        "via",
-        "x-client-ip",
-        "x-forwarded-for",
-        "x-forwarded-host",
-        "x-real-ip",
-        "x-request-id",
-        "x-amzn-trace-id",
-        "traceparent",
-        "baggage",
-        "sentry-trace",
+        "host",
+        "user-agent",
+        "accept",
+        "accept-charset",
+        "accept-encoding",
+        "accept-language",
+        "cache-control",
+        "cdn-loop",
+        "cf-visitor",
+        "connection",
+        "content-encoding",
+        "content-length",
+        "content-type",
+        "dnt",
+        "expect",
+        "if-match",
+        "if-modified-since",
+        "if-none-match",
+        "if-range",
+        "keep-alive",
+        "next-router-prefetch",
+        "next-router-segment-prefetch",
+        "next-router-state-tree",
+        "next-url",
+        "origin",
+        "pragma",
+        "priority",
+        "purpose",
+        "range",
+        "referer",
+        "rsc",
+        "sec-ch-ua",
+        "sec-ch-ua-mobile",
+        "sec-ch-ua-platform",
+        "sec-fetch-dest",
+        "sec-fetch-mode",
+        "sec-fetch-site",
+        "sec-fetch-user",
+        "sec-gpc",
+        "sec-purpose",
+        "te",
+        "transfer-encoding",
+        "upgrade",
+        "upgrade-insecure-requests",
+        "x-forwarded-proto",
+        "x-http-method-override",
+        "x-requested-with",
     }
 )
+URL_HEADERS = frozenset({"referer", "origin"})
 
 _UUID = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
@@ -56,6 +90,7 @@ _HEX = re.compile(r"\b[0-9a-fA-F]{16,}\b")
 _TOKEN = re.compile(r"[A-Za-z0-9_\-+/.~]{20,}={0,2}")
 _LONG_NUMBER = re.compile(r"\b\d{6,}\b")
 # The host of an absolute URL (scheme, optional user info, host).
+_URL = re.compile(r"(?i)^([a-z][a-z0-9+.-]{1,15}://[^/?#]*)([^?#]*)(\?[^#]*)?(#.*)?$")
 _URL_HOST = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{1,15}://(?:[^/\s?#@]*@)?)([a-z0-9.-]+\.[a-z]{2,})")
 # Argument names that carry personal data or free text written by a person.
 FREE_TEXT_ARG = re.compile(
@@ -114,7 +149,7 @@ class Sanitizer:
         return "".join(out)
 
     def _remember(self, original: str) -> None:
-        if len(original) >= 6:
+        if len(original) >= 3:
             self.replaced.add(original)
 
     # Value rewriting --------------------------------------------------------
@@ -224,7 +259,7 @@ class Sanitizer:
         spaces, so names and messages written by people never survive."""
         clean = self.text(value)
         if clean.strip():
-            self._remember(value)
+            self._remember(value.strip())
         return self._shape("free", clean)
 
     def argument(self, name: str, raw: str, matched: bool) -> str:
@@ -265,6 +300,56 @@ class Sanitizer:
             else:
                 pairs.append(self.encoded(name))
         return "&".join(pairs)
+
+    def url(self, value: str) -> str:
+        """A URL value (Referer, Origin): the path like a request path and the
+        query like a request query, so free text in it is scrambled too."""
+        m = _URL.match(value)
+        if m is None:
+            return self.text(value)
+        base, path, query, fragment = m.group(1), m.group(2), m.group(3), m.group(4)
+        out = self.text(base) + self.path(path)
+        if query:
+            out += "?" + self.query(query[1:])
+        if fragment:
+            out += self.text(fragment)
+        return out
+
+    def body(self, body: str, content_type: str, matched: set[tuple[str, str]]) -> str:
+        """Sanitize a request body by content type.
+
+        Form bodies follow the query rules and JSON bodies are walked value by
+        value; any other body is scrambled unless a rule matched it.
+        """
+        args = frozenset(k for c, k in matched if c in ("ARGS", "ARGS_NAMES"))
+        ctype = content_type.split(";")[0].strip().lower()
+        if ctype == "application/x-www-form-urlencoded":
+            return self.query(body, args)
+        if ctype == "application/json" or ctype.endswith("+json"):
+            try:
+                doc = json.loads(body)
+            except ValueError:
+                pass
+            else:
+                return json.dumps(self._json(doc, "json", args), separators=(",", ":"))
+        if any(c in ("REQUEST_BODY", "ARGS", "XML", "FILES") for c, _ in matched):
+            return self.text(body)
+        return self.free_text(body)
+
+    def _json(self, value: Any, key: str, matched: frozenset[str]) -> Any:
+        if isinstance(value, dict):
+            items = cast(dict[str, Any], value).items()
+            return {k: self._json(v, f"{key}.{k}", matched) for k, v in items}
+        if isinstance(value, list):
+            seq = cast(list[Any], value)
+            return [self._json(v, f"{key}.array_{i}", matched) for i, v in enumerate(seq)]
+        if not isinstance(value, str):
+            return value
+        name = key.rsplit(".", 1)[-1]
+        hit = re.sub(r"array_\d+", "array_{n}", key.lower()) in matched
+        if FREE_TEXT_ARG.search(name) or (not hit and " " in value.strip()):
+            return self.free_text(value)
+        return self.text(value)
 
     def cookie(self, value: str, matched: set[str]) -> str | None:
         """Keep only cookies a rule matched, with sanitized values.
@@ -312,21 +397,37 @@ class Sanitizer:
                 c = self.cookie(value, matched_cookies)
                 if c is not None:
                     headers.append({"name": name, "value": c})
-            elif low in IDENTITY_HEADERS and low not in matched_headers:
+            elif low not in SAFE_HEADERS and low not in matched_headers:
+                # Dropped: record the identifiers in it for the leak check.
                 self.text(value)
+            elif low in URL_HEADERS:
+                headers.append({"name": name, "value": self.url(value)})
             else:
                 opaque = low != "user-agent"
                 headers.append({"name": name, "value": self.text(value, opaque=opaque)})
         if headers:
             out["headers"] = headers
         if req.get("body"):
-            out["body"] = self.text(req["body"])
+            ctype = next((h["value"] for h in headers if h["name"].lower() == "content-type"), "")
+            out["body"] = self.body(req["body"], ctype, matched)
         return out
 
 
 def leaks(document: str, sensitive: set[str], brands: frozenset[str]) -> list[str]:
-    """Original values (or operator brand words) found in a document."""
+    """Original values (or operator brand words) found in a document.
+
+    Values shorter than 6 characters count only as whole words, so a short
+    original such as a first name is caught without matching inside every
+    longer word.
+    """
     low = document.lower()
-    found = sorted({s for s in sensitive if s.lower() in low})
+    found = sorted(
+        {
+            s
+            for s in sensitive
+            if (s.lower() in low)
+            and (len(s) >= 6 or re.search(rf"(?<![a-z0-9]){re.escape(s.lower())}(?![a-z0-9])", low))
+        }
+    )
     found += sorted(b for b in brands if b in low)
     return found

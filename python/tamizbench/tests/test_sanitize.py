@@ -140,3 +140,57 @@ def test_project_host_labels_are_not_kept(tmp_path: Path) -> None:
     assert hosts["moonshot.acme-home.net"]["public"] == "app1.site1.example"
     assert hosts["acme-home.net"]["public"] == "www.site1.example"
     assert brand_words(hosts, ["Jane"]) == frozenset({"acme-home", "moonshot", "jane"})
+
+
+def test_only_safe_or_matched_headers_are_kept() -> None:
+    req = {
+        "method": "GET",
+        "uri": "/",
+        "headers": [
+            {"name": "X-Api-Key", "value": "k"},
+            {"name": "X-Custom", "value": "a"},
+            {"name": "Accept", "value": "*/*"},
+        ],
+    }
+    out = sanitizer().request(req, {("REQUEST_HEADERS", "x-custom")})
+    assert [h["name"] for h in out["headers"]] == ["X-Custom", "Accept"]
+
+
+def test_referer_query_follows_argument_rules() -> None:
+    s = sanitizer()
+    req = {
+        "method": "GET",
+        "uri": "/",
+        "headers": [{"name": "Referer", "value": "https://photos.acme-home.net/s?name=Jane+Roe"}],
+    }
+    referer = s.request(req, set())["headers"][0]["value"]
+    assert referer.startswith("https://photos.site1.example/s?name=")
+    assert "Jane" not in referer
+
+
+def test_bodies_are_sanitized_by_content_type() -> None:
+    s = sanitizer()
+    form = s.body(
+        "email=jane%40corp.test&plan=trial&note=call+me+back",
+        "application/x-www-form-urlencoded",
+        set(),
+    )
+    assert "jane" not in form
+    assert "plan=trial" in form
+    assert "call" not in form
+    doc = json.loads(
+        s.body(
+            '{"user": {"name": "Jane Roe"}, "q": "a b", "n": 3}',
+            "application/json",
+            {("ARGS", "json.q")},
+        )
+    )
+    assert "Jane" not in doc["user"]["name"]
+    assert doc["q"] == "a b"
+    assert doc["n"] == 3
+    assert "secret" not in s.body("secret plain text", "text/plain", set())
+
+
+def test_short_originals_match_whole_words_only() -> None:
+    assert leaks('{"v": "hi Jane"}', {"Jane"}, frozenset()) == ["Jane"]
+    assert leaks('{"v": "janet"}', {"Jane"}, frozenset()) == []
