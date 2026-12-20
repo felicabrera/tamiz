@@ -1,0 +1,198 @@
+"""tamizbench command line."""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import secrets
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any, cast
+
+from tamizbench import selection
+from tamizbench.build import Replayer, build
+from tamizbench.cluster import cluster, read_events
+from tamizbench.sanitize import Sanitizer
+
+# Default application kinds by first host label, used to seed hosts.json.
+APP_HINTS = {
+    "photos": "photo-library",
+    "movies": "media-server",
+    "fitness": "health-tracker",
+    "auth": "identity-provider",
+    "requests": "media-requests",
+    "timeline": "location-history",
+    "sure": "personal-finance",
+    "agents": "agent-platform",
+    "app": "web-app",
+    "api": "api",
+    "cdn": "cdn",
+    "forms": "forms",
+    "ntfy": "notifications",
+    "mailing-cdn": "cdn",
+}
+
+
+def load_hosts(work: Path, hosts_seen: set[str]) -> dict[str, dict[str, str]]:
+    """Read work/hosts.json, adding unseen hosts with a default mapping.
+
+    A public name keeps the first host label only when it is a generic
+    application word (APP_HINTS); any other label may name a project and
+    becomes appN.
+    """
+    path = work / "hosts.json"
+    hosts: dict[str, dict[str, str]] = json.loads(path.read_text()) if path.exists() else {}
+    sites: dict[str, int] = {}
+    apps: dict[str, int] = {}
+    for h in sorted(hosts_seen - set(hosts)):
+        if not h or h.replace(".", "").isdigit():
+            continue
+        labels = h.split(".")
+        if len(labels) > 2:
+            parent = ".".join(labels[1:])
+            first = labels[0]
+            if first in APP_HINTS:
+                app, label = APP_HINTS[first], first
+            else:
+                app, label = "web-app", f"app{apps.setdefault(h, len(apps) + 1)}"
+        else:
+            parent, app, label = h, "website", "www"
+        hosts[h] = {
+            "public": f"{label}.site{sites.setdefault(parent, len(sites) + 1)}.example",
+            "app": app,
+        }
+    path.write_text(json.dumps(hosts, indent=2, sort_keys=True) + "\n")
+    return hosts
+
+
+def brand_words(hosts: dict[str, dict[str, str]], extra: list[str]) -> frozenset[str]:
+    """Host labels that are not generic words, plus the operator's own list
+    (personal names, product names) from work/source.json."""
+    words = {
+        lbl
+        for h in hosts
+        for lbl in h.split(".")[:-1]
+        if len(lbl) >= 4 and not lbl.isdigit() and lbl not in APP_HINTS and lbl != "www"
+    }
+    return frozenset(words | {w.lower() for w in extra if w})
+
+
+def load_key(work: Path) -> bytes:
+    path = work / "sanitizer.key"
+    if not path.exists():
+        path.write_text(secrets.token_hex(32))
+        path.chmod(0o600)
+    return bytes.fromhex(path.read_text().strip())
+
+
+def cmd_build(a: argparse.Namespace) -> int:
+    work: Path = a.work
+    events = list(read_events(a.events))
+    clusters = cluster(events)
+    hosts = load_hosts(work, {c.host for c in clusters})
+    brands = brand_words(hosts, source(work).get("brands", []))
+    sanitizer = Sanitizer(
+        key=load_key(work), hosts={h: v["public"] for h, v in hosts.items()}, brands=brands
+    )
+    replayer = Replayer(tamiz=a.tamiz, harness=a.harness)
+    cases, rejected, review = build(
+        clusters,
+        sanitizer,
+        replayer,
+        apps={h: v["app"] for h, v in hosts.items()},
+        engines=tuple(a.engines.split(",")),
+        min_events=a.min_events,
+        notes=str(source(work).get("notes", "")),
+    )
+    write_jsonl(work / "candidates.jsonl", cases)
+    write_jsonl(work / "rejected.jsonl", rejected)
+    write_csv(work / "clusters.csv", review)
+    proposals = Counter(r["proposal"] for r in review)
+    verified = Counter(r["proposal"] for r in review if r["id"] in {c["id"] for c in cases})
+    reasons = Counter(r["reason"] for r in rejected)
+    print(f"events={len(events)} clusters={len(clusters)} proposals={dict(proposals)}")
+    print(f"candidates={len(cases)} {dict(verified)} rejected={len(rejected)} {dict(reasons)}")
+    return 0
+
+
+def source(work: Path) -> dict[str, Any]:
+    """work/source.json describes the source.
+
+    notes: the engine, CRS and audit log settings. The audit log format
+    depends on the engine version and on SecAuditLogFormat, SecAuditLogParts
+    and SecAuditLogType, so every case records them.
+    brands: words that identify the operator and must never be published.
+    """
+    path = work / "source.json"
+    return cast(dict[str, Any], json.loads(path.read_text())) if path.exists() else {}
+
+
+def cmd_select(a: argparse.Namespace) -> int:
+    work: Path = a.work
+    candidates = [json.loads(line) for line in (work / "candidates.jsonl").open()]
+    clusters = {r["id"]: r for r in selection.read_csv(work / "clusters.csv")}
+    previous = {
+        r["id"]: r["decision"].strip()
+        for r in selection.read_csv(work / "review.csv")
+        if r.get("decision", "").strip() in selection.DECISIONS
+    }
+    per_rules = {
+        "false_positive": a.fp_per_rules,
+        "attack": a.attack_per_rules,
+        "review": a.review_per_rules,
+    }
+    chosen = selection.select(candidates, clusters, per_rules)
+    chosen_ids = {c["id"] for c in chosen}
+    # Cases the operator already labeled stay selected even if the caps change.
+    chosen += [c for c in candidates if c["id"] in previous and c["id"] not in chosen_ids]
+    write_csv(work / "review.csv", selection.review_rows(chosen, clusters, previous))
+    bench = selection.labeled(chosen, previous)
+    write_jsonl(work / "bench.jsonl", bench)
+    proposals = Counter(clusters[c["id"]]["proposal"] for c in chosen)
+    labels = Counter(c["label"]["decision"] for c in bench)
+    print(f"selected={len(chosen)} {dict(proposals)} labeled={len(bench)} {dict(labels)}")
+    return 0
+
+
+def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
+    with path.open("w") as f:
+        for r in rows:
+            f.write(json.dumps(r, sort_keys=True) + "\n")
+
+
+def write_csv(path: Path, rows: list[dict[str, Any]] | list[dict[str, str]]) -> None:
+    if not rows:
+        return
+    with path.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(rows[0]))
+        w.writeheader()
+        w.writerows(rows)
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(prog="tamizbench")
+    sub = p.add_subparsers(dest="command", required=True)
+    b = sub.add_parser("build", help="build cases from clustered audit events")
+    b.add_argument(
+        "--work", type=Path, required=True, help="private work directory (outside the repository)"
+    )
+    b.add_argument("--tamiz", type=Path, default=Path("bin/tamiz"))
+    b.add_argument("--harness", type=Path, default=Path("harness"))
+    b.add_argument("--engines", default="coraza", help="comma-separated engines to verify on")
+    b.add_argument("--min-events", type=int, default=1, help="skip clusters with fewer events")
+    b.add_argument("events", type=Path, nargs="+", help="events as printed by tamiz parse")
+    b.set_defaults(func=cmd_build)
+    s = sub.add_parser("select", help="pick diverse candidates for review and write bench.jsonl")
+    s.add_argument("--work", type=Path, required=True)
+    s.add_argument("--fp-per-rules", type=int, default=4, help="false positive cases per rule set")
+    s.add_argument("--attack-per-rules", type=int, default=2, help="attack cases per rule set")
+    s.add_argument("--review-per-rules", type=int, default=2, help="unsure cases per rule set")
+    s.set_defaults(func=cmd_select)
+    a = p.parse_args(argv)
+    return int(a.func(a))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -7,7 +7,7 @@ description = "Workspace root for the Python packages of Tamiz"
 requires-python = ">=3.13"
 readme = "README.md"
 license = "Apache-2.0"
-dependencies = ["tamiz-contracts"]
+dependencies = ["tamiz-contracts", "tamizbench"]
 
 [dependency-groups]
 dev = [
@@ -27,6 +27,7 @@ members = ["python/*"]
 
 [tool.uv.sources]
 tamiz-contracts = { workspace = true }
+tamizbench = { workspace = true }
 
 [tool.ruff]
 line-length = 100

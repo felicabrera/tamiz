@@ -6,6 +6,7 @@ requires-python = ">=3.13"
 members = [
     "tamiz-contracts",
     "tamiz-workspace",
+    "tamizbench",
 ]
 
 [[package]]
@@ -257,6 +258,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "tamiz-contracts" },
+    { name = "tamizbench" },
 ]
 
 [package.dev-dependencies]
@@ -270,7 +272,10 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tamiz-contracts", editable = "python/tamiz-contracts" }]
+requires-dist = [
+    { name = "tamiz-contracts", editable = "python/tamiz-contracts" },
+    { name = "tamizbench", editable = "python/tamizbench" },
+]
 
 [package.metadata.requires-dev]
 dev = [
@@ -281,6 +286,17 @@ dev = [
     { name = "ruff", specifier = ">=0.12" },
     { name = "types-jsonschema", specifier = ">=4.23" },
 ]
+
+[[package]]
+name = "tamizbench"
+version = "0.1.0"
+source = { editable = "python/tamizbench" }
+dependencies = [
+    { name = "tamiz-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "tamiz-contracts", editable = "python/tamiz-contracts" }]
 
 [[package]]
 name = "types-jsonschema"
