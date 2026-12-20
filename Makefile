@@ -1,4 +1,4 @@
-VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+VERSION ?= $(shell git describe --tags --match 'v[0-9]*' --always --dirty 2>/dev/null || echo dev)
 COMMIT  ?= $(shell git rev-parse HEAD 2>/dev/null)
 LDFLAGS := -s -w -X github.com/felicabrera/tamiz/internal/buildinfo.Version=$(VERSION) -X github.com/felicabrera/tamiz/internal/buildinfo.Commit=$(COMMIT)
 
