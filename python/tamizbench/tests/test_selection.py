@@ -2,7 +2,7 @@
 
 from typing import Any
 
-from tamizbench.selection import labeled, matched_values, select
+from tamizbench.selection import balance, labeled, matched_values, select
 
 
 def case(cid: str, rules: list[int], app: str = "photo-library") -> dict[str, Any]:
@@ -39,3 +39,11 @@ def test_matched_values() -> None:
     req = {"method": "GET", "uri": "/a?c=x%2By", "headers": [{"name": "CF-Visitor", "value": "v"}]}
     got = matched_values(req, "920273@ARGS:c 920274@REQUEST_HEADERS:cf-visitor")
     assert got == "ARGS:c=x+y | REQUEST_HEADERS:cf-visitor=v"
+
+
+def test_balance_caps_attacks_and_spreads_rule_sets() -> None:
+    fps = [{**case(f"f{i}", [920273]), "label": {"decision": "false_positive"}} for i in range(2)]
+    attacks = [{**case(f"a{i}", [930130]), "label": {"decision": "attack"}} for i in range(3)]
+    attacks.append({**case("b0", [941100]), "label": {"decision": "attack"}})
+    kept = balance(fps + attacks, 0.5)
+    assert [c["id"] for c in kept] == ["f0", "f1", "a0", "b0"]

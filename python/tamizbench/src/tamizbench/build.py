@@ -72,6 +72,18 @@ class Outcome:
     targets_checked: list[str] = field(default_factory=list[str])
 
 
+def tiers(targets: list[dict[str, Any]]) -> list[str]:
+    """lite: verified on Coraza with the LTS CRS; full: verified on every
+    engine (ADR 0013)."""
+    names = [t["target"] for t in targets]
+    out: list[str] = []
+    if any(n.startswith(f"coraza/crs-{PRIMARY_CRS}/") for n in names):
+        out.append("lite")
+    if all(any(n.startswith(e + "/") for n in names) for e in ("coraza", "modsec2", "modsec3")):
+        out.append("full")
+    return out
+
+
 def case_id(key: bytes, cluster_key: str) -> str:
     return "tb-" + hmac.new(key, cluster_key.encode(), hashlib.sha256).hexdigest()[:12]
 
@@ -187,7 +199,7 @@ def build(
         case: dict[str, Any] = {
             "schema_version": CASE_SCHEMA_VERSION,
             "id": cid,
-            "tiers": ["full"],
+            "tiers": tiers(chosen),
             "requests": [clean],
             "targets": chosen,
             "provenance": {

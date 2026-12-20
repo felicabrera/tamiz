@@ -112,6 +112,31 @@ def review_rows(
     return rows
 
 
+def balance(cases: list[dict[str, Any]], max_attack_share: float) -> list[dict[str, Any]]:
+    """Keep every false positive and at most max_attack_share attacks overall.
+
+    Attacks are taken round robin over their rule sets, so the kept ones are
+    as varied as possible; within a rule set the input order decides.
+    """
+    fps = [c for c in cases if c["label"]["decision"] == "false_positive"]
+    attacks = [c for c in cases if c["label"]["decision"] == "attack"]
+    limit = (
+        int(len(fps) * max_attack_share / (1 - max_attack_share))
+        if max_attack_share < 1
+        else len(attacks)
+    )
+    by_rules: dict[tuple[int, ...], list[dict[str, Any]]] = defaultdict(list)
+    for c in attacks:
+        by_rules[tuple(c["targets"][0]["rule_ids"])].append(c)
+    kept: list[dict[str, Any]] = []
+    while len(kept) < min(limit, len(attacks)):
+        for group in by_rules.values():
+            if group and len(kept) < limit:
+                kept.append(group.pop(0))
+    ids = {c["id"] for c in fps} | {c["id"] for c in kept}
+    return [c for c in cases if c["id"] in ids]
+
+
 def labeled(selected: list[dict[str, Any]], decisions: dict[str, str]) -> list[dict[str, Any]]:
     """Selected cases with an operator decision, labeled with it."""
     out: list[dict[str, Any]] = []
