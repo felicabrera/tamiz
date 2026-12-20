@@ -89,6 +89,39 @@ func TestProbesCoverScopes(t *testing.T) {
 	}
 }
 
+// A method exclusion has no injectable location; it is probed with the same
+// method on another path and with another disallowed method.
+func TestProbesForMethodExclusion(t *testing.T) {
+	req := engine.Request{Method: "PUT", URI: "/api/assets/metadata"}
+	e := ir.Exclusion{RuleIDs: []int{911100}, Action: ir.RemoveRule,
+		Scope: ir.Scope{Path: &ir.PathScope{Match: ir.MatchExact, Value: "/api/assets/metadata"}, Methods: []string{"PUT"}}}
+	base := &engine.Result{Event: &auditlog.Event{Matches: []auditlog.Match{{RuleID: 911100, Target: "REQUEST_METHOD"}}}}
+	r := &Runner{Corpus: Corpus{}}
+	p := &pending{c: Case{Document: &ir.Document{Exclusions: []ir.Exclusion{e}}, Requests: []engine.Request{req}}}
+	got := map[string]string{}
+	for _, pr := range r.probes(p, []*engine.Result{base}) {
+		got[pr.kind] = pr.request.Method + " " + pr.request.URI
+		if pr.loc.Collection != "REQUEST_METHOD" {
+			t.Errorf("%s probe location %v", pr.kind, pr.loc)
+		}
+	}
+	if got["other_path"] != "PUT "+outOfScopePath || got["other_method"] != "PATCH /api/assets/metadata" || len(got) != 2 {
+		t.Errorf("probes %v", got)
+	}
+	tx := &engine.Result{Event: &auditlog.Event{Matches: []auditlog.Match{{RuleID: 911100, Target: "TX:request_method"}}}}
+	if n := len(r.probes(p, []*engine.Result{tx})); n != 2 {
+		t.Errorf("CRS 4.31 reports 911100 on TX:request_method, got %d probes", n)
+	}
+	if got := detectionsAt(tx, Location{Collection: "REQUEST_METHOD"}); len(got) != 1 {
+		t.Errorf("TX:request_method is the method location, got %v", got)
+	}
+	global := ir.Exclusion{RuleIDs: []int{911100}, Action: ir.RemoveRule}
+	p.c.Document.Exclusions = []ir.Exclusion{global}
+	if n := len(r.probes(p, []*engine.Result{base})); n != 0 {
+		t.Errorf("a global method exclusion has nothing out of scope, got %d probes", n)
+	}
+}
+
 func TestPassedFailsClosed(t *testing.T) {
 	pass := &Step{Status: StatusPass}
 	skip := &Step{Status: StatusSkipped}

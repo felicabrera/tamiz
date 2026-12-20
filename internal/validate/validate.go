@@ -363,6 +363,9 @@ func detectionsAt(r *engine.Result, loc Location) []int {
 // header names are reported in different cases by different engines.
 func normalLocation(l Location) Location {
 	c := l.Collection
+	if isMethodLocation(l) {
+		return Location{Collection: "REQUEST_METHOD"}
+	}
 	switch c {
 	case "ARGS_GET", "ARGS_POST":
 		c = "ARGS"
@@ -391,6 +394,19 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 		}
 		req := neutralize(orig, base[ri]) //nolint:gosec // ri < len(base) is checked above
 		for _, e := range p.c.Document.Exclusions {
+			if methodMatched(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
+				// Method enforcement (911100) has no value to inject: the
+				// method is the finding. The same method on another path, and
+				// another disallowed method on the same path, must still be
+				// detected.
+				loc := Location{Collection: "REQUEST_METHOD"}
+				if other, ok := otherPath(e.Scope); ok {
+					add(probe{"other_path", "method " + req.Method + " at " + other, "method", WithPath(req, other), loc})
+				}
+				if m, ok := disallowedMethod(e.Scope); ok {
+					add(probe{"other_method", "method " + m, "method", WithMethod(req, m), loc})
+				}
+			}
 			families := r.Corpus.Families(r.Index, e.RuleIDs)
 			for _, loc := range locations(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
 				sib, hasSibling := siblingOf(e, loc)
@@ -546,6 +562,42 @@ func otherMethod(s ir.Scope) (string, bool) {
 		return "", false
 	}
 	for _, m := range []string{"GET", "POST", "PUT"} {
+		if !slices.Contains(s.Methods, m) {
+			return m, true
+		}
+	}
+	return "", false
+}
+
+// methodMatched reports whether a rule of the exclusion matched the request
+// method on the baseline.
+func methodMatched(e ir.Exclusion, base *engine.Result) bool {
+	if base == nil || base.Event == nil {
+		return false
+	}
+	for _, m := range base.Event.Matches {
+		if slices.Contains(e.RuleIDs, m.RuleID) && isMethodLocation(parseLocation(m.Target)) {
+			return true
+		}
+	}
+	return false
+}
+
+// isMethodLocation reports whether a match is on the request method. CRS
+// 4.31.0 911100 matches TX:request_method (the method between pipes) instead
+// of REQUEST_METHOD.
+func isMethodLocation(l Location) bool {
+	return l.Collection == "REQUEST_METHOD" || l.Collection == "TX" && strings.EqualFold(l.Key, "request_method")
+}
+
+// disallowedMethod returns a method outside the scope that CRS does not
+// allow by default (tx.allowed_methods is GET HEAD POST OPTIONS). A scope
+// without methods covers every method, so there is none.
+func disallowedMethod(s ir.Scope) (string, bool) {
+	if len(s.Methods) == 0 {
+		return "", false
+	}
+	for _, m := range []string{"PUT", "PATCH", "DELETE"} {
 		if !slices.Contains(s.Methods, m) {
 			return m, true
 		}
