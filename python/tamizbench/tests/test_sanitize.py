@@ -140,3 +140,86 @@ def test_project_host_labels_are_not_kept(tmp_path: Path) -> None:
     assert hosts["moonshot.acme-home.net"]["public"] == "app1.site1.example"
     assert hosts["acme-home.net"]["public"] == "www.site1.example"
     assert brand_words(hosts, ["Jane"]) == frozenset({"acme-home", "moonshot", "jane"})
+
+
+def test_only_safe_or_matched_headers_are_kept() -> None:
+    req = {
+        "method": "GET",
+        "uri": "/",
+        "headers": [
+            {"name": "X-Api-Key", "value": "k"},
+            {"name": "X-Custom", "value": "a"},
+            {"name": "Accept", "value": "*/*"},
+        ],
+    }
+    out = sanitizer().request(req, {("REQUEST_HEADERS", "x-custom")})
+    assert [h["name"] for h in out["headers"]] == ["X-Custom", "Accept"]
+
+
+def test_referer_query_follows_argument_rules() -> None:
+    s = sanitizer()
+    req = {
+        "method": "GET",
+        "uri": "/",
+        "headers": [{"name": "Referer", "value": "https://photos.acme-home.net/s?name=Jane+Roe"}],
+    }
+    referer = s.request(req, set())["headers"][0]["value"]
+    assert referer.startswith("https://photos.site1.example/s?name=")
+    assert "Jane" not in referer
+
+
+def test_bodies_are_sanitized_by_content_type() -> None:
+    s = sanitizer()
+    form = s.body(
+        "email=jane%40corp.test&plan=trial&note=call+me+back",
+        "application/x-www-form-urlencoded",
+        set(),
+    )
+    assert "jane" not in form
+    assert "plan=trial" in form
+    assert "call" not in form
+    doc = json.loads(
+        s.body(
+            '{"user": {"name": "Jane Roe"}, "q": "a b", "n": 3}',
+            "application/json",
+            {("ARGS", "json.q")},
+        )
+    )
+    assert "Jane" not in doc["user"]["name"]
+    assert doc["q"] == "a b"
+    assert doc["n"] == 3
+    assert "secret" not in s.body("secret plain text", "text/plain", set())
+
+
+def test_short_originals_match_whole_words_only() -> None:
+    assert leaks('{"v": "hi Jane"}', {"Jane"}, frozenset()) == ["Jane"]
+    assert leaks('{"v": "janet"}', {"Jane"}, frozenset()) == []
+
+
+def test_json_keys_numbers_and_arrays_under_personal_keys() -> None:
+    s = sanitizer()
+    body = json.dumps(
+        {
+            "emails": ["jane"],
+            "phone": 59899123456,
+            "address": {"lines": ["Roe"]},
+            "u_jane.doe@corp.test": 1,
+            "count": 3,
+            "order": 12345678,
+        }
+    )
+    doc = json.loads(s.body(body, "application/json", set()))
+    assert doc["emails"] != ["jane"]
+    assert doc["phone"] != 59899123456
+    assert len(str(doc["phone"])) == len("59899123456")
+    assert doc["address"]["lines"] != ["Roe"]
+    assert not any("jane.doe" in k for k in doc)
+    assert doc["count"] == 3
+    assert doc["order"] != 12345678
+
+
+def test_spanish_contact_fields_are_scrambled_even_when_matched() -> None:
+    q = sanitizer().query("mensaje=Hola+Juan&empresa=Acme", frozenset({"mensaje"}))
+    assert "Hola" not in q
+    assert "Juan" not in q
+    assert "Acme" not in q
