@@ -336,20 +336,39 @@ class Sanitizer:
             return self.text(body)
         return self.free_text(body)
 
-    def _json(self, value: Any, key: str, matched: frozenset[str]) -> Any:
+    def _json(self, value: Any, key: str, matched: frozenset[str], personal: bool = False) -> Any:
+        """Sanitize one JSON value.
+
+        key: the variable name the engines give it (json.a.b, json.a.array_0).
+        personal: an ancestor key names personal data; array items inherit it.
+        Object keys go through text() like argument names, and numbers are
+        sanitized as text when they are long or personal.
+        """
         if isinstance(value, dict):
-            items = cast(dict[str, Any], value).items()
-            return {k: self._json(v, f"{key}.{k}", matched) for k, v in items}
+            out: dict[str, Any] = {}
+            for k, v in cast(dict[str, Any], value).items():
+                child = personal or bool(FREE_TEXT_ARG.search(k))
+                out[self.text(k)] = self._json(v, f"{key}.{k}", matched, child)
+            return out
         if isinstance(value, list):
             seq = cast(list[Any], value)
-            return [self._json(v, f"{key}.array_{i}", matched) for i, v in enumerate(seq)]
-        if not isinstance(value, str):
+            return [self._json(v, f"{key}.array_{i}", matched, personal) for i, v in enumerate(seq)]
+        if isinstance(value, bool) or value is None:
             return value
-        name = key.rsplit(".", 1)[-1]
+        if isinstance(value, int | float):
+            raw = str(value)
+            if not personal and not _LONG_NUMBER.search(raw):
+                return value
+            clean = self.free_text(raw) if personal else self.text(raw)
+            try:
+                return int(clean) if isinstance(value, int) else float(clean)
+            except ValueError:
+                return clean
+        text = str(value)
         hit = re.sub(r"array_\d+", "array_{n}", key.lower()) in matched
-        if FREE_TEXT_ARG.search(name) or (not hit and " " in value.strip()):
-            return self.free_text(value)
-        return self.text(value)
+        if personal or (not hit and " " in text.strip()):
+            return self.free_text(text)
+        return self.text(text)
 
     def cookie(self, value: str, matched: set[str]) -> str | None:
         """Keep only cookies a rule matched, with sanitized values.

@@ -194,3 +194,25 @@ def test_bodies_are_sanitized_by_content_type() -> None:
 def test_short_originals_match_whole_words_only() -> None:
     assert leaks('{"v": "hi Jane"}', {"Jane"}, frozenset()) == ["Jane"]
     assert leaks('{"v": "janet"}', {"Jane"}, frozenset()) == []
+
+
+def test_json_keys_numbers_and_arrays_under_personal_keys() -> None:
+    s = sanitizer()
+    body = json.dumps(
+        {
+            "emails": ["jane"],
+            "phone": 59899123456,
+            "address": {"lines": ["Roe"]},
+            "u_jane.doe@corp.test": 1,
+            "count": 3,
+            "order": 12345678,
+        }
+    )
+    doc = json.loads(s.body(body, "application/json", set()))
+    assert doc["emails"] != ["jane"]
+    assert doc["phone"] != 59899123456
+    assert len(str(doc["phone"])) == len("59899123456")
+    assert doc["address"]["lines"] != ["Roe"]
+    assert not any("jane.doe" in k for k in doc)
+    assert doc["count"] == 3
+    assert doc["order"] != 12345678
