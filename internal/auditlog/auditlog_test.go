@@ -161,6 +161,15 @@ func TestByteRangeTarget(t *testing.T) {
 	}
 }
 
+// ModSecurity 2 words negated operators (911100 with !@within) as "Match of
+// ... against VAR required".
+func TestNegatedOperatorTarget(t *testing.T) {
+	m, ok := parseMessageLine(`Warning. Match of "within %{tx.allowed_methods}" against "REQUEST_METHOD" required. [file "/crs/x.conf"] [line "1"] [id "911100"] [data "DELETE"] [severity "CRITICAL"]`)
+	if !ok || m.Target != "REQUEST_METHOD" {
+		t.Fatalf("%+v", m)
+	}
+}
+
 func TestTruncatedNativeEntry(t *testing.T) {
 	in := "--abc-A--\n[18/Dec/2026:22:37:03 +0000] X 1.2.3.4 1 5.6.7.8 80\n--abc-B--\nGET / HTTP/1.1\n"
 	evs, perr, err := ReadAll(strings.NewReader(in), "x")

@@ -144,6 +144,8 @@ var (
 	reDataWithin = regexp.MustCompile(`found within ((?:[A-Z_]+)(?::[^\s]*?)?): (.*)$`)
 	reAgainstVar = regexp.MustCompile("against variable `([^']+)'")
 	reAt         = regexp.MustCompile(` at ([A-Z_]+(?::\S*?)?)\.?$`)
+	// ModSecurity 2 negated operators: Match of "within ..." against "REQUEST_METHOD" required.
+	reAgainstRequired = regexp.MustCompile(`against "([A-Z_]+(?::[^"]*)?)" required`)
 	// ModSecurity 2 @validateByteRange: "Found 2 byte(s) in ARGS:c outside range: ...".
 	reByteRange = regexp.MustCompile(`byte\(s\) in ([A-Z_]+(?::\S*?)?) outside range`)
 	reCRS       = regexp.MustCompile(`OWASP_CRS/(\d+\.\d+\.\d+)`)
@@ -159,6 +161,8 @@ func (m *Match) finish(matchText string) {
 		} else if sm := reAt.FindStringSubmatch(matchText); sm != nil {
 			m.Target = sm[1]
 		} else if sm := reByteRange.FindStringSubmatch(matchText); sm != nil {
+			m.Target = sm[1]
+		} else if sm := reAgainstRequired.FindStringSubmatch(matchText); sm != nil {
 			m.Target = sm[1]
 		}
 	}
