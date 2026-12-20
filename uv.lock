@@ -291,11 +291,17 @@ name = "tamizbench"
 version = "0.1.0"
 source = { editable = "python/tamizbench" }
 dependencies = [
+    { name = "jsonschema" },
+    { name = "referencing" },
     { name = "tamiz-contracts" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "tamiz-contracts", editable = "python/tamiz-contracts" }]
+requires-dist = [
+    { name = "jsonschema", specifier = ">=4.23" },
+    { name = "referencing", specifier = ">=0.36" },
+    { name = "tamiz-contracts", editable = "python/tamiz-contracts" },
+]
 
 [[package]]
 name = "types-jsonschema"

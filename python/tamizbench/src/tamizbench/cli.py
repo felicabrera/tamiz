@@ -5,13 +5,14 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import secrets
 import sys
 from collections import Counter
 from pathlib import Path
 from typing import Any, cast
 
-from tamizbench import selection
+from tamizbench import run, score, selection
 from tamizbench.build import Replayer, build, case_id
 from tamizbench.cluster import cluster, read_events
 from tamizbench.sanitize import Sanitizer
@@ -199,6 +200,75 @@ def cmd_select(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_run(a: argparse.Namespace) -> int:
+    cases = [json.loads(line) for line in a.bench.open() if line.strip()]
+    cases = [c for c in cases if a.tier in c["tiers"]]
+    if a.limit:
+        cases = cases[: a.limit]
+    endpoint = run.Endpoint(
+        url=a.endpoint,
+        model=a.model,
+        api_key=os.environ.get(a.api_key_env, "") if a.api_key_env else "",
+        response_format=a.response_format,
+        max_tokens=a.max_tokens,
+        extra_body=json.loads(a.extra_body) if a.extra_body else {},
+    )
+    schema = json.loads((a.schemas / "exclusion.schema.json").read_text())
+    runner = run.Runner(
+        endpoint=endpoint,
+        replayer=Replayer(tamiz=a.tamiz, harness=a.harness),
+        exclusion_schema=schema,
+        engine_versions=run.engine_versions(a.harness),
+    )
+    meta = {
+        "revision": a.revision,
+        "quantization": a.quantization,
+        "runtime": a.runtime,
+        "runtime_version": a.runtime_version,
+    }
+    header = run.run_header(endpoint, a.tier, a.bench_version, a.tamiz, a.harness, meta)
+    n = Counter[str]()
+    with a.out.open("w") as f:
+        f.write(json.dumps(header) + "\n")
+        for rec in runner.run(cases, a.tier):
+            f.write(json.dumps(rec) + "\n")
+            f.flush()
+            n[
+                "bench_error"
+                if rec.get("bench_error")
+                else "error"
+                if rec.get("error")
+                else "answer"
+            ] += 1
+            print(
+                rec["id"],
+                rec["target"],
+                rec.get("latency_ms", ""),
+                rec.get("bench_error") or rec.get("error") or "",
+                flush=True,
+            )
+    print(f"cases={len(cases)} {dict(n)} -> {a.out}")
+    return 0
+
+
+def cmd_score(a: argparse.Namespace) -> int:
+    cases: dict[str, dict[str, Any]] = {
+        c["id"]: c for c in (json.loads(line) for line in a.bench.open() if line.strip())
+    }
+    records: list[dict[str, Any]] = [json.loads(line) for line in a.run.open() if line.strip()]
+    header = next((r for r in records if r["kind"] == "run"), dict[str, Any]())
+    answers = [r for r in records if r["kind"] == "answer"]
+    regression = header.get("tier") == "full" if a.regression is None else a.regression
+    validate = score.Validator(tamiz=a.tamiz, harness=a.harness, regression=regression)
+    schema = score.exclusion_validator(a.schemas)
+    rows = [score.score_answer(x, cases[x["id"]], schema, validate) for x in answers]
+    summary = {"run": header, "regression": regression, **score.summarize(rows)}
+    out = a.out or a.run.with_suffix(".score.json")
+    out.write_text(json.dumps({"summary": summary, "cases": rows}, indent=2) + "\n")
+    print(json.dumps({k: v for k, v in summary.items() if k != "run"}, indent=2))
+    return 0
+
+
 def write_jsonl(path: Path, rows: list[dict[str, Any]]) -> None:
     with path.open("w") as f:
         for r in rows:
@@ -246,6 +316,46 @@ def main(argv: list[str] | None = None) -> int:
         help="largest share of attacks in bench.jsonl",
     )
     s.set_defaults(func=cmd_select)
+    r = sub.add_parser("run", help="run a model on the benchmark")
+    r.add_argument("--bench", type=Path, required=True, help="bench.jsonl")
+    r.add_argument("--tier", choices=("lite", "full"), default="lite")
+    r.add_argument(
+        "--endpoint",
+        required=True,
+        help="OpenAI-compatible base URL, e.g. http://127.0.0.1:8080/v1",
+    )
+    r.add_argument("--model", required=True, help="model name sent to the endpoint and recorded")
+    r.add_argument("--api-key-env", default="", help="environment variable holding the API key")
+    r.add_argument(
+        "--response-format", choices=("json_schema", "json_object", "none"), default="json_schema"
+    )
+    r.add_argument("--max-tokens", type=int, default=4096)
+    r.add_argument("--extra-body", default="", help="JSON merged into each request body")
+    r.add_argument("--revision", default="", help="exact model revision (commit or file hash)")
+    r.add_argument("--quantization", default="")
+    r.add_argument("--runtime", default="", help="serving runtime, e.g. llama.cpp or mlx-lm")
+    r.add_argument("--runtime-version", default="")
+    r.add_argument("--bench-version", default="0.1.0")
+    r.add_argument("--limit", type=int, default=0, help="run only the first N cases")
+    r.add_argument("--tamiz", type=Path, default=Path("bin/tamiz"))
+    r.add_argument("--harness", type=Path, default=Path("harness"))
+    r.add_argument("--schemas", type=Path, default=Path("schemas"))
+    r.add_argument("--out", type=Path, required=True, help="run file (JSON lines)")
+    r.set_defaults(func=cmd_run)
+    sc = sub.add_parser("score", help="score a run with the harness")
+    sc.add_argument("--bench", type=Path, required=True)
+    sc.add_argument("--run", type=Path, required=True)
+    sc.add_argument("--out", type=Path, default=None, help="default: RUN.score.json")
+    sc.add_argument(
+        "--regression",
+        action=argparse.BooleanOptionalAction,
+        default=None,
+        help="run the CRS regression step (default: only for the full tier)",
+    )
+    sc.add_argument("--tamiz", type=Path, default=Path("bin/tamiz"))
+    sc.add_argument("--harness", type=Path, default=Path("harness"))
+    sc.add_argument("--schemas", type=Path, default=Path("schemas"))
+    sc.set_defaults(func=cmd_score)
     a = p.parse_args(argv)
     return int(a.func(a))
 

@@ -5,7 +5,7 @@ description = "TamizBench: build, run and score the benchmark for CRS false posi
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
-dependencies = ["tamiz-contracts"]
+dependencies = ["jsonschema>=4.23", "referencing>=0.36", "tamiz-contracts"]
 
 [project.scripts]
 tamizbench = "tamizbench.cli:main"

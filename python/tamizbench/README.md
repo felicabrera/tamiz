@@ -34,3 +34,28 @@ The audit log format depends on the engine version and on `SecAuditLogFormat`, `
 Values that identify people, sessions or machines (emails, JWTs, UUIDs, IP addresses, hex strings, opaque tokens, long numbers) are replaced with keyed, deterministic values of the same shape, so a value maps to the same replacement everywhere in a request and characters that rules look at are kept. Hosts go through the host map; hosts of other sites inside URLs become `site-xxxx.example`. Free text and arguments that name personal data are scrambled letter by letter, in the query, in Referer and Origin, and in form and JSON bodies; any other body is scrambled unless a rule matched it. Only headers that describe the client software and the request format are kept, plus any header a rule matched; cookies are kept only when a rule matched them.
 
 The leak check compares every candidate with every original value the sanitizer replaced or dropped, across all clusters, and with the operator words. Path segments that match no identifier pattern (slugs, file names) are kept for realism, which is why the operator reviews the sanitized request of every case in `review.csv` before it is published.
+
+## Verifying cases and attaching reference answers
+
+```sh
+uv run tamizbench verify --work "$WORK" "$WORK/events.jsonl"
+uv run tamizbench select --work "$WORK"
+```
+
+`verify` replays every labeled case on every engine (Coraza, ModSecurity 2 and libmodsecurity 3) at each pinned CRS release and writes `verified.jsonl`. A case is in the `lite` tier when it reproduces on Coraza at the CRS LTS release, and in the `full` tier when it reproduces on all three engines. `select` attaches the reference exclusions in `golds.jsonl` (one `{id, gold, gold_source}` per line) to false positive cases; `gold_source` is `maintainer` when the exclusion is the one running in production and `author` when the case author wrote it. Every gold should pass `tamiz validate` with the regression step on each target of its case.
+
+## Running a model
+
+```sh
+uv run tamizbench run --bench bench.jsonl --tier lite \
+  --endpoint http://127.0.0.1:8080/v1 --model NAME --api-key-env MY_KEY \
+  --revision REV --quantization Q4_K_M --runtime llama.cpp --runtime-version b1234 \
+  --out runs/NAME-lite.jsonl
+uv run tamizbench score --bench bench.jsonl --run runs/NAME-lite.jsonl
+```
+
+`run` replays each case's requests on the scored target (`lite`: Coraza at the CRS LTS release; `full`: every verified target), builds the prompt from the event that engine wrote and asks the model once, with temperature 0 and the exclusion JSON Schema as the response format (`--response-format json_object` or `none` for servers without schema support). A case that no longer produces its recorded rules or block is written as a bench error and the model is not asked. The run file starts with a record of the model, revision, quantization, runtime, hardware, prompt version and harness versions, then has one answer per case and target with the raw output, latency and token usage. The API key is read from the environment variable named by `--api-key-env` and never written to the run file.
+
+`score` checks each answer against the exclusion schema and validates every proposed exclusion with `tamiz validate` on the same target (with the regression step for the `full` tier). It writes `RUN.score.json` with one row per answer and the summary: TamizScore, outcome counts, attack recall, missed attack rate, false positive pass rate, unsafe rate, invalid rate, abstention rate, mean minimality, minimality relative to the gold, and latency and token figures. Bench errors are reported and left out of every rate.
+
+The prompt text is fixed in `prompt.py` and versioned with `PROMPT_VERSION`; scores from different prompt or score versions are not comparable.
