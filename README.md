@@ -21,7 +21,8 @@ Generic LLMs asked to fix a WAF false positive tend to invent SecLang syntax, di
 | `tamiz` CLI: parse audit logs, render and validate exclusions, analyze events | this repository, `cmd/tamiz` | Go |
 | Verification harness: engine x CRS matrix, validation pipeline, verdicts | `internal/engine`, `internal/validate`, `internal/regression`, `harness/` | Go, Docker |
 | Dataset generation, training and benchmark runners | `python/` | Python 3.13 (uv) |
-| Models (safetensors, GGUF, MLX), dataset, TamizBench | Hugging Face | |
+| Models (safetensors, GGUF, MLX), dataset | Hugging Face | |
+| TamizBench cases | Hugging Face, [`felicabrera/TamizBench`](https://huggingface.co/datasets/felicabrera/TamizBench) | |
 
 ## Quick start
 

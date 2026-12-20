@@ -59,3 +59,19 @@ uv run tamizbench score --bench bench.jsonl --run runs/NAME-lite.jsonl
 `score` checks each answer against the exclusion schema and validates every proposed exclusion with `tamiz validate` on the same target (with the regression step for the `full` tier). It writes `RUN.score.json` with one row per answer and the summary: TamizScore, outcome counts, attack recall, missed attack rate, false positive pass rate, unsafe rate, invalid rate, abstention rate, mean minimality, minimality relative to the gold, and latency and token figures. Bench errors are reported and left out of every rate.
 
 The prompt text is fixed in `prompt.py` and versioned with `PROMPT_VERSION`; scores from different prompt or score versions are not comparable.
+
+## Published versions
+
+| Bench version | Dataset tag | Cases | `bench.jsonl` SHA-256 |
+| --- | --- | --- | --- |
+| 0.1.0 | [`v0.1.0`](https://huggingface.co/datasets/felicabrera/TamizBench/tree/v0.1.0) | 54 (27 false positive, 27 attack; 50 in `full`) | `31ec7872543f9f8e5b74db036b77f0c0e16dd6ea5967b59cf55c83627f0c8936` |
+
+## Baseline
+
+A generic model, before any Tamiz training, on bench 0.1.0, `lite` tier, prompt `tamizbench-prompt/0.1.0`, score `tamizbench-score/0.1.0`.
+
+| Model | Runtime | Hardware | TamizScore | Attack recall | FP pass rate | Unsafe | Invalid | Latency p50 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen4 35B-A3B (MLX, 34 GB build, low reasoning effort) | oMLX | Apple M5 Pro, 48 GB | 0.608 | 0.70 | 0.78 | 0.00 | 0.07 | 10.4 s |
+
+The misses are instructive: seven attacks answered as false positives (scanner probes whose request looks benign, a Next.js image proxy SSRF probe, a WordPress login probe), four answers that put `REQUEST_METHOD` in the target collection even though the schema was the response format (the server did not enforce it), and two OAuth cases where the exclusion covered `redirect_uri` but not the second URL argument the same rule matches.
