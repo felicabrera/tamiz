@@ -137,11 +137,25 @@ def balance(cases: list[dict[str, Any]], max_attack_share: float) -> list[dict[s
     return [c for c in cases if c["id"] in ids]
 
 
-def labeled(selected: list[dict[str, Any]], decisions: dict[str, str]) -> list[dict[str, Any]]:
-    """Selected cases with an operator decision, labeled with it."""
+def labeled(
+    selected: list[dict[str, Any]],
+    decisions: dict[str, str],
+    golds: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
+    """Selected cases with an operator decision, labeled with it.
+
+    golds: reference exclusions by case id ({"gold": ..., "gold_source": ...}),
+    attached to false positive cases only.
+    """
     out: list[dict[str, Any]] = []
     for case in selected:
         d = decisions.get(case["id"], "")
-        if d in ("false_positive", "attack"):
-            out.append({**case, "label": {"decision": d}})
+        if d not in ("false_positive", "attack"):
+            continue
+        label: dict[str, Any] = {"decision": d}
+        g = (golds or {}).get(case["id"])
+        if g and d == "false_positive":
+            label["gold"] = g["gold"]
+            label["gold_source"] = g["gold_source"]
+        out.append({**case, "label": label})
     return out

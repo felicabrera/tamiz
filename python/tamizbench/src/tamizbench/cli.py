@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, cast
 
 from tamizbench import selection
-from tamizbench.build import Replayer, build
+from tamizbench.build import Replayer, build, case_id
 from tamizbench.cluster import cluster, read_events
 from tamizbench.sanitize import Sanitizer
 
@@ -87,7 +87,11 @@ def load_key(work: Path) -> bytes:
     return bytes.fromhex(path.read_text().strip())
 
 
-def cmd_build(a: argparse.Namespace) -> int:
+def prepare(a: argparse.Namespace) -> tuple[list[Any], Sanitizer, dict[str, str], int]:
+    """Cluster the events and set up the sanitizer from the work directory.
+
+    Returns (clusters, sanitizer, apps by host, number of events).
+    """
     work: Path = a.work
     events = list(read_events(a.events))
     clusters = cluster(events)
@@ -96,12 +100,17 @@ def cmd_build(a: argparse.Namespace) -> int:
     sanitizer = Sanitizer(
         key=load_key(work), hosts={h: v["public"] for h, v in hosts.items()}, brands=brands
     )
-    replayer = Replayer(tamiz=a.tamiz, harness=a.harness)
+    return clusters, sanitizer, {h: v["app"] for h, v in hosts.items()}, len(events)
+
+
+def cmd_build(a: argparse.Namespace) -> int:
+    work: Path = a.work
+    clusters, sanitizer, apps, n_events = prepare(a)
     cases, rejected, review = build(
         clusters,
         sanitizer,
-        replayer,
-        apps={h: v["app"] for h, v in hosts.items()},
+        Replayer(tamiz=a.tamiz, harness=a.harness),
+        apps=apps,
         engines=tuple(a.engines.split(",")),
         min_events=a.min_events,
         notes=str(source(work).get("notes", "")),
@@ -112,8 +121,36 @@ def cmd_build(a: argparse.Namespace) -> int:
     proposals = Counter(r["proposal"] for r in review)
     verified = Counter(r["proposal"] for r in review if r["id"] in {c["id"] for c in cases})
     reasons = Counter(r["reason"] for r in rejected)
-    print(f"events={len(events)} clusters={len(clusters)} proposals={dict(proposals)}")
+    print(f"events={n_events} clusters={len(clusters)} proposals={dict(proposals)}")
     print(f"candidates={len(cases)} {dict(verified)} rejected={len(rejected)} {dict(reasons)}")
+    return 0
+
+
+def cmd_verify(a: argparse.Namespace) -> int:
+    """Replay the labeled cases on more engines and write work/verified.jsonl.
+
+    select uses the verified version of a case when there is one, so its
+    targets and tiers cover every engine it reproduces on.
+    """
+    work: Path = a.work
+    labeled = {
+        r["id"]
+        for r in selection.read_csv(work / "review.csv")
+        if r.get("decision", "").strip() in ("false_positive", "attack")
+    }
+    clusters, sanitizer, apps, _ = prepare(a)
+    chosen = [c for c in clusters if case_id(sanitizer.key, c.key) in labeled]
+    cases, rejected, _ = build(
+        chosen,
+        sanitizer,
+        Replayer(tamiz=a.tamiz, harness=a.harness),
+        apps=apps,
+        engines=tuple(a.engines.split(",")),
+        notes=str(source(work).get("notes", "")),
+    )
+    write_jsonl(work / "verified.jsonl", cases)
+    tiers = Counter(" ".join(c["tiers"]) for c in cases)
+    print(f"labeled={len(labeled)} verified={len(cases)} {dict(tiers)} rejected={len(rejected)}")
     return 0
 
 
@@ -132,6 +169,10 @@ def source(work: Path) -> dict[str, Any]:
 def cmd_select(a: argparse.Namespace) -> int:
     work: Path = a.work
     candidates = [json.loads(line) for line in (work / "candidates.jsonl").open()]
+    verified_path = work / "verified.jsonl"
+    if verified_path.exists():
+        verified = {c["id"]: c for c in map(json.loads, verified_path.open())}
+        candidates = [verified.get(c["id"], c) for c in candidates]
     clusters = {r["id"]: r for r in selection.read_csv(work / "clusters.csv")}
     previous = {
         r["id"]: r["decision"].strip()
@@ -148,7 +189,9 @@ def cmd_select(a: argparse.Namespace) -> int:
     # Cases the operator already labeled stay selected even if the caps change.
     chosen += [c for c in candidates if c["id"] in previous and c["id"] not in chosen_ids]
     write_csv(work / "review.csv", selection.review_rows(chosen, clusters, previous))
-    bench = selection.balance(selection.labeled(chosen, previous), a.max_attack_share)
+    golds_path = work / "golds.jsonl"
+    golds = {g["id"]: g for g in map(json.loads, golds_path.open())} if golds_path.exists() else {}
+    bench = selection.balance(selection.labeled(chosen, previous, golds), a.max_attack_share)
     write_jsonl(work / "bench.jsonl", bench)
     proposals = Counter(clusters[c["id"]]["proposal"] for c in chosen)
     labels = Counter(c["label"]["decision"] for c in bench)
@@ -184,6 +227,13 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--min-events", type=int, default=1, help="skip clusters with fewer events")
     b.add_argument("events", type=Path, nargs="+", help="events as printed by tamiz parse")
     b.set_defaults(func=cmd_build)
+    v = sub.add_parser("verify", help="replay the labeled cases on more engines")
+    v.add_argument("--work", type=Path, required=True)
+    v.add_argument("--tamiz", type=Path, default=Path("bin/tamiz"))
+    v.add_argument("--harness", type=Path, default=Path("harness"))
+    v.add_argument("--engines", default="coraza,modsec2,modsec3")
+    v.add_argument("events", type=Path, nargs="+", help="events as printed by tamiz parse")
+    v.set_defaults(func=cmd_verify)
     s = sub.add_parser("select", help="pick diverse candidates for review and write bench.jsonl")
     s.add_argument("--work", type=Path, required=True)
     s.add_argument("--fp-per-rules", type=int, default=4, help="false positive cases per rule set")

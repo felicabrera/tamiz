@@ -47,3 +47,15 @@ def test_balance_caps_attacks_and_spreads_rule_sets() -> None:
     attacks.append({**case("b0", [941100]), "label": {"decision": "attack"}})
     kept = balance(fps + attacks, 0.5)
     assert [c["id"] for c in kept] == ["f0", "f1", "a0", "b0"]
+
+
+def test_labeled_attaches_gold_to_false_positives_only() -> None:
+    cases = [case("f", [931130]), case("a", [930130])]
+    gold = {"gold": {"decision": "false_positive"}, "gold_source": "maintainer"}
+    out = labeled(cases, {"f": "false_positive", "a": "attack"}, {"f": gold, "a": gold})
+    assert out[0]["label"] == {
+        "decision": "false_positive",
+        "gold": {"decision": "false_positive"},
+        "gold_source": "maintainer",
+    }
+    assert out[1]["label"] == {"decision": "attack"}
