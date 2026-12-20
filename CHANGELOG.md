@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.3.0](https://github.com/felicabrera/tamiz/compare/v0.2.0...v0.3.0) (2026-12-20)
+
+
+### Features
+
+* **tamizbench:** add the run and score commands ([f289382](https://github.com/felicabrera/tamiz/commit/f2893828554210a21e931d23deb8f342d5682d0c))
+* **validate:** probe method exclusions on other paths and methods ([bfc4b97](https://github.com/felicabrera/tamiz/commit/bfc4b97c1596e597b0cc9a8417d84361cfcc3e14))
+
+
+### Bug Fixes
+
+* **auditlog:** read the target of ModSecurity 2 negated operator matches ([fff8dbf](https://github.com/felicabrera/tamiz/commit/fff8dbf512c2473d6d2ef8518f4f08d57186c448))
+
 ## [0.2.0](https://github.com/felicabrera/tamiz/compare/v0.1.0...v0.2.0) (2026-12-20)
 
 
