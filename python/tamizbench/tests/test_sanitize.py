@@ -223,3 +223,20 @@ def test_spanish_contact_fields_are_scrambled_even_when_matched() -> None:
     assert "Hola" not in q
     assert "Juan" not in q
     assert "Acme" not in q
+
+
+def test_cdn_headers_are_dropped_unless_matched() -> None:
+    s = sanitizer()
+    req = {
+        "method": "GET",
+        "uri": "/",
+        "headers": [
+            {"name": "cf-visitor", "value": '{"scheme":"https"}'},
+            {"name": "cdn-loop", "value": "cloudflare; loops=1"},
+            {"name": "accept", "value": "*/*"},
+        ],
+    }
+    names = [h["name"] for h in s.request(req, set())["headers"]]
+    assert names == ["accept"]
+    kept = s.request(req, {("REQUEST_HEADERS", "cf-visitor")})["headers"]
+    assert "cf-visitor" in [h["name"] for h in kept]

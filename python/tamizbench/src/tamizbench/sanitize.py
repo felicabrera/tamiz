@@ -23,7 +23,9 @@ VERSION = "tamizbench-sanitizer/0.1.0"
 # Headers that are kept when no rule matched them. They describe the client
 # software and the request format, not the person or the network path. Any
 # other header is dropped unless a rule matched it, in which case its value is
-# sanitized like any other value.
+# sanitized like any other value. Headers a CDN adds in front of the WAF
+# (cdn-loop, cf-visitor) are not kept: operators exclude them globally, and
+# keeping them made unrelated requests block on 920274 at PL4.
 SAFE_HEADERS = frozenset(
     {
         "host",
@@ -33,8 +35,6 @@ SAFE_HEADERS = frozenset(
         "accept-encoding",
         "accept-language",
         "cache-control",
-        "cdn-loop",
-        "cf-visitor",
         "connection",
         "content-encoding",
         "content-length",
