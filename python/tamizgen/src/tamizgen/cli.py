@@ -116,15 +116,21 @@ def cmd_bench(a: argparse.Namespace, labeler: Labeler) -> int:
     want = {"attack": round(a.size * a.attack_share)}
     want["false_positive"] = a.size - want["attack"]
     seen = signatures_of(labeler, [c for p in a.bench for c in read_jsonl(p)], a.workers)
-    per_group: Counter[str] = Counter()
     pool = list(label_all(labeler, jobs(("test",), a.per_template, 0.5), a.workers, dropped))
-    # Take one case per template (or attack family) at a time, so none dominates.
+    # Take one case per template and kind at a time, so none dominates.
     groups: dict[str, list[Labeled]] = {}
+    scans: Counter[str] = Counter()
     for x in pool:
-        group = f"{x.template}/{x.job.template.app}" if x.job.kind == "scan" else x.template
+        if x.job.kind == "scan":
+            uri = x.requests[0]["uri"]
+            scans[uri] += 1
+            if scans[uri] > a.max_per_scan:
+                dropped["enough scans of this path"] += 1
+                continue
+        group = "scan" if x.job.kind == "scan" else f"{x.job.kind}/{x.job.template.id}"
         groups.setdefault(group, []).append(x)
     while any(groups.values()):
-        for name, queue in groups.items():
+        for queue in groups.values():
             while queue:
                 x = queue.pop(0)
                 sig = signature([r["event"] for r in x.results])
@@ -134,29 +140,46 @@ def cmd_bench(a: argparse.Namespace, labeler: Labeler) -> int:
                     continue
                 if len(chosen[decision]) < want[decision]:
                     seen.add(sig)
-                    per_group[name] += 1
                     chosen[decision].append(x)
                 break
     rows: list[dict[str, Any]] = []
-    for x in chosen["false_positive"] + chosen["attack"]:
-        others: dict[str, list[dict[str, Any]]] = {}
-        golds: dict[str, dict[str, Any]] = {}
-        for engine in a.engines:
-            target = x.target.replace("coraza/", f"{engine}/")
-            try:
-                results = labeler.stable(target, x.requests)
-                if not all(r["blocked"] for r in results):
-                    raise Rejected("not blocked")
-                if x.answer["decision"] == "false_positive":
-                    gold, _ = labeler.gold(target, x.requests, results, x.job.template.about)
-                    if gold["exclusions"] != x.answer["exclusions"]:
-                        golds[target] = gold
-                others[target] = results
-            except Rejected as e:
-                dropped[f"{engine}: {e}"] += 1
-        rows.append(bench_case(x, others, golds, a.date))
-        if len(rows) % 20 == 0:
-            print(f"{len(rows)} cases verified", file=sys.stderr, flush=True)
+
+    def check(x: Labeled, engine: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None] | str:
+        """The results on another engine and its own gold when it differs."""
+        target = x.target.replace("coraza/", f"{engine}/")
+        try:
+            if x.answer["decision"] == "attack":
+                return labeler.attack_replays(target, x.requests[0], x.requests[0])[0], None
+            results = labeler.stable(target, x.requests)
+            if not all(r["blocked"] for r in results):
+                return "not blocked"
+            # The answer for Coraza is often valid here too. It also covers the
+            # chained rules for which ModSecurity reports a TX variable.
+            if labeler.validator(target, x.requests, x.answer).get("passed"):
+                return results, None
+            gold, _ = labeler.gold(target, x.requests, results, x.job.template.about)
+        except Rejected as e:
+            return str(e)
+        return results, gold
+
+    # Each engine has its own container, which takes one case at a time.
+    with ThreadPoolExecutor(max(1, len(a.engines))) as engines:
+        for x in chosen["false_positive"] + chosen["attack"]:
+            others: dict[str, list[dict[str, Any]]] = {}
+            golds: dict[str, dict[str, Any]] = {}
+            work = {e: engines.submit(check, x, e) for e in a.engines}
+            for engine, done in work.items():
+                got = done.result()
+                if isinstance(got, str):
+                    dropped[f"{engine}: {got}"] += 1
+                    continue
+                target = x.target.replace("coraza/", f"{engine}/")
+                others[target] = got[0]
+                if got[1]:
+                    golds[target] = got[1]
+            rows.append(bench_case(x, others, golds, a.date))
+            if len(rows) % 20 == 0:
+                print(f"{len(rows)} cases verified", file=sys.stderr, flush=True)
     write_jsonl(a.out, rows)
     print(f"{len(rows)} cases, full tier: {sum('full' in r['tiers'] for r in rows)}")
     print(f"labels: {dict(Counter(r['label']['decision'] for r in rows))}")
@@ -185,6 +208,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--size", type=int, default=146)
     b.add_argument("--per-template", type=int, default=16)
     b.add_argument("--attack-share", type=float, default=0.4)
+    b.add_argument("--max-per-scan", type=int, default=2, help="cases that ask for the same path")
     b.add_argument("--bench", type=Path, action="append", default=[], help="cases already in it")
     b.add_argument(
         "--engines",

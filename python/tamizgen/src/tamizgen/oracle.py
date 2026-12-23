@@ -33,8 +33,28 @@ _SEGMENTS = (
 )
 
 
+# Collections an exclusion can name (schemas/exclusion.schema.json), plus the
+# method, which is excluded by rule.
+_EXCLUDABLE = ("ARGS", "REQUEST_", "FILES", "XML", "QUERY_STRING")
+
+# 931130 copies the argument to TX before its last link, and the ModSecurity
+# engines report the variable of the last link: TX:rfi_parameter_ARGS:url.
+_RFI = re.compile(r"TX:rfi_parameter_(ARGS:.+)", re.I)
+
+
 class Unsolved(Exception):
     """The oracle has no answer; the reason is the message."""
+
+
+def matched_target(target: str) -> tuple[str, str]:
+    """(collection, key) of the variable to exclude for a reported target."""
+    if m := _RFI.fullmatch(target):
+        target = m[1]
+    collection, _, key = target.partition(":")
+    if not collection.startswith(_EXCLUDABLE):
+        # For example TX:1, the capture that the last link of a chain reads.
+        raise Unsolved("no excludable target")
+    return collection, key
 
 
 def path_scope(paths: list[str]) -> dict[str, str]:
@@ -147,10 +167,8 @@ def solve(
             event: dict[str, Any] = r.get("event") or {}
             for m in items(event.get("matches")):
                 if is_detection(int(m["rule_id"])):
-                    collection, _, key = str(m.get("target") or "").partition(":")
-                    if not collection:
-                        raise Unsolved("match without a target")
-                    found.setdefault((collection, key), set()).add(int(m["rule_id"]))
+                    where = matched_target(str(m.get("target") or ""))
+                    found.setdefault(where, set()).add(int(m["rule_id"]))
         if sum(map(len, found.values())) == before:
             raise Unsolved("still blocked by an excluded target")
         doc = document(found, scope, about)

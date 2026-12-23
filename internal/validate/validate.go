@@ -400,12 +400,12 @@ func (r *Runner) probes(ctx context.Context, p *pending, base []*engine.Result) 
 		if ri >= len(base) {
 			break
 		}
-		req, err := r.neutralizeAll(ctx, orig, base[ri]) //nolint:gosec // ri < len(base) is checked above
+		req, err := r.neutralizeAll(ctx, orig, base[ri])
 		if err != nil {
 			return nil, err
 		}
 		for _, e := range p.c.Document.Exclusions {
-			if methodMatched(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
+			if methodMatched(e, base[ri]) {
 				// Method enforcement (911100) has no value to inject: the
 				// method is the finding. The same method on another path, and
 				// another disallowed method on the same path, must still be
@@ -419,7 +419,7 @@ func (r *Runner) probes(ctx context.Context, p *pending, base []*engine.Result) 
 				}
 			}
 			families := r.Corpus.Families(r.Index, e.RuleIDs)
-			for _, loc := range locations(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
+			for _, loc := range locations(e, base[ri]) {
 				sib, hasSibling := siblingOf(e, loc)
 				for _, fam := range families {
 					for _, payload := range r.Corpus[fam] {

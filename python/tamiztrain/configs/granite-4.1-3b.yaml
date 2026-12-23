@@ -1,0 +1,25 @@
+# mlx_lm.lora configuration. Paths are relative to the working directory:
+# base/ holds the model, data/ the output of tamiztrain.
+# Base model: ibm-granite/granite-4.1-3b, revision c0650403e4.
+model: base/granite-4.1-3b
+data: data/granite-4.1-3b
+adapter_path: adapters/granite-4.1-3b
+train: true
+fine_tune_type: lora
+mask_prompt: true
+seed: 0
+num_layers: -1
+batch_size: 2
+grad_accumulation_steps: 2
+grad_checkpoint: true
+max_seq_length: 4096
+iters: 2000
+learning_rate: 1.0e-4
+lora_parameters:
+  rank: 16
+  scale: 2.0
+  dropout: 0.0
+steps_per_report: 20
+steps_per_eval: 200
+val_batches: 40
+save_every: 200

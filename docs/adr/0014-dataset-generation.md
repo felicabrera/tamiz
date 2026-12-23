@@ -13,7 +13,7 @@ ADR 0009 requires training data to be synthetic, traced and accepted by the harn
 
 - `python/tamizgen` holds hand-written traffic templates: an application, an endpoint, and a function that fills its fields from seeded value generators (free text, HTML, SQL, shell commands, tokens, cookies, URLs). A template is legitimate by construction. The applications imitate kinds of software (a help desk, a CMS, an identity provider), and every host is under `.example`.
 - A template and a seed produce one cluster: one to three requests to the same endpoint. The requests are sent to real engines at PL1 to PL4, and only those CRS blocks are kept.
-- Attacks are textbook payloads placed in one field of the same endpoints, with plain values in the other fields, plus requests for files that scanners look for. An attack counts when the engine detects it at the field that carries it.
+- Attacks are textbook payloads placed in one field of the same endpoints, plus requests for files that scanners look for. Half of them keep the usual values in the other fields, so that plain neighbors do not give the attack away. A copy with plain values in the other fields must also be blocked and detected, which shows that the payload is what the engine sees. Fields that legitimately hold code, markup, queries or patterns never carry a payload, because the label would be a guess.
 
 ### Labels
 

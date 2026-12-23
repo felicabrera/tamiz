@@ -6,7 +6,7 @@ import pytest
 from tamizgen import attacks
 from tamizgen.apps import SPLITS, TEMPLATES, split_of
 from tamizgen.generate import clean_event, jobs, signature
-from tamizgen.oracle import Unsolved, path_scope, solve
+from tamizgen.oracle import Unsolved, matched_target, path_scope, solve
 from tamizgen.request import Request
 
 
@@ -122,3 +122,29 @@ def test_jobs_cover_only_the_requested_splits() -> None:
     assert {split_of(j.template.app) for j in got} == {"test"}
     assert {j.kind for j in got} == {"false_positive", "injection", "scan"}
     assert {j.pl for j in got} == {1, 2, 3, 4}
+
+
+def test_matched_target_of_chained_rules() -> None:
+    assert matched_target("ARGS:json.a:b") == ("ARGS", "json.a:b")
+    assert matched_target("XML:/*") == ("XML", "/*")
+    assert matched_target("TX:rfi_parameter_ARGS:url") == ("ARGS", "url")
+    for target in ("TX:1", "", "TX:paramcounter_ARGS_NAMES:a"):
+        with pytest.raises(Unsolved, match="no excludable target"):
+            matched_target(target)
+
+
+def test_injected_attacks_avoid_code_fields_and_keep_a_control() -> None:
+    rich = 0
+    for t in TEMPLATES:
+        for seed in range(6):
+            made = attacks.injected(t, Random(seed))
+            if made is None:
+                continue
+            _, request, control = made
+            changed = [s for s in request.slots() if s[0] == "cookie"]
+            rich += request.encode() != control.encode()
+            assert request.path == control.path
+            assert len(changed) == len(request.cookies)
+    assert rich > 50
+    assert attacks.may_hold_code(("body", "steps", 0, "run"))
+    assert not attacks.may_hold_code(("body", "subject"))
