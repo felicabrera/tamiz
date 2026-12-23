@@ -83,7 +83,7 @@ def test_prompt_lists_detections_only() -> None:
     assert "Engine: coraza 3.8.2" in text
     assert "CRS: 4.25.2, paranoia level 2" in text
     assert "931130 [CRITICAL, PL2]" in text
-    assert "target ARGS:redirect_uri" in text
+    assert 'target "ARGS:redirect_uri"' in text
     assert "949110" not in text
     assert system_prompt({"type": "object"}).endswith('{"type":"object"}')
 

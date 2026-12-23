@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/felicabrera/tamiz/schemas"
 )
@@ -24,6 +25,15 @@ type Client struct {
 	APIKey    string
 	MaxTokens int
 	HTTP      *http.Client
+}
+
+// NewHTTPClient returns a client that does not follow redirects: the prompt
+// holds log contents and must only reach the endpoint the operator named.
+func NewHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:       timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}
 }
 
 // IsLocal reports whether a base URL points at this machine.

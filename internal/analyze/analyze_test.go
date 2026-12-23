@@ -68,6 +68,11 @@ func TestAnalyzeChecksTheAnswer(t *testing.T) {
 		{"no path", answer("942100", "", "app.example"), StatusRejected, "no path scope"},
 		{"other path", answer("942100", `"path":{"match":"exact","value":"/admin"},`, "app.example"), StatusRejected, "path scope"},
 		{"other host", answer("942100", good, "other.example"), StatusRejected, "host scope"},
+		{"any path", answer("942100", `"path":{"match":"prefix","value":"/"},`, "app.example"), StatusRejected, "any path"},
+		{"any path, regex", answer("942100", `"path":{"match":"regex","value":".*"},`, "app.example"), StatusRejected, "any path"},
+		{"other target", strings.Replace(answer("942100", good, "app.example"), "json.text", "json.other", 1), StatusRejected, "that target"},
+		{"whole rule with a target", strings.Replace(answer("942100", good, "app.example"), `"remove_target","target":{"collection":"ARGS","key":"json.text"}`, `"remove_rule"`, 1), StatusRejected, "can be excluded instead"},
+		{"whole method rule", strings.Replace(answer("911100", good, "app.example"), `"remove_target","target":{"collection":"ARGS","key":"json.text"}`, `"remove_rule"`, 1), StatusSuggested, ""},
 		{"not JSON", "I think it is fine", StatusRejected, "no JSON"},
 		{"not the schema", `{"decision":"false_positive"}`, StatusRejected, "invalid answer"},
 		{"attack", `{"schema_version":"0.1.0","decision":"attack","rationale":"r","exclusions":[]}`, StatusNoExclusion, ""},
@@ -142,6 +147,16 @@ func TestClient(t *testing.T) {
 	reply = `{"choices":[{"message":{"content":"{"},"finish_reason":"length"}]}`
 	if _, err := c.Chat(t.Context(), "s", "u"); err == nil {
 		t.Error("a cut answer was accepted")
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the prompt followed a redirect")
+	}))
+	defer other.Close()
+	redirect := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer redirect.Close()
+	r := &Client{URL: redirect.URL, Model: "m", MaxTokens: 9, HTTP: NewHTTPClient(5 * time.Second)}
+	if _, err := r.Chat(t.Context(), "s", "u"); err == nil {
+		t.Error("a redirect was accepted")
 	}
 	code = http.StatusInternalServerError
 	if _, err := c.Chat(t.Context(), "s", "u"); err == nil {

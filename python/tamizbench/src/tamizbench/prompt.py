@@ -9,6 +9,7 @@ text for the CLI; internal/analyze/testdata/prompt.txt is checked against both.
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, cast
 
 from tamizbench.cluster import is_detection, items
@@ -67,6 +68,12 @@ def _http(req: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _fence(text: str) -> str:
+    """A code fence longer than any run of backticks in the text, so that a
+    request cannot close it."""
+    return "`" * max(3, 1 + max(map(len, re.findall("`+", text)), default=0))
+
+
 def _match(m: dict[str, Any]) -> str:
     value = m.get("matched_value") or m.get("data") or ""
     parts = [
@@ -75,7 +82,7 @@ def _match(m: dict[str, Any]) -> str:
         json.dumps(m.get("msg", "")),
     ]
     if m.get("target"):
-        parts.append(f"target {m['target']}")
+        parts.append(f"target {json.dumps(m['target'])}")
     if value:
         parts.append(f"value {json.dumps(str(value)[:MAX_VALUE])}")
     return " ".join(parts)
@@ -96,13 +103,15 @@ def case_prompt(events: list[dict[str, Any]], target: str, engine_version: str) 
     for i, e in enumerate(events):
         status = cast(dict[str, Any], e.get("response") or {}).get("status", "")
         detections = [m for m in items(e.get("matches")) if is_detection(int(m["rule_id"]))]
+        text = _http(e["request"])
+        fence = _fence(text)
         title = f"Request {i + 1}" if len(events) > 1 else "Request"
         out += [
             "",
             f"{title} (blocked with status {status}):",
-            "```http",
-            _http(e["request"]),
-            "```",
+            f"{fence}http",
+            text,
+            fence,
             "Matched rules:",
             *[_match(m) for m in detections],
         ]

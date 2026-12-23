@@ -128,7 +128,7 @@ func matchText(m auditlog.Match) string {
 	}
 	s := fmt.Sprintf("- %d [%s, PL%s] %s", m.RuleID, m.Severity, pl, quote(m.Msg))
 	if m.Target != "" {
-		s += " target " + m.Target
+		s += " target " + quote(m.Target)
 	}
 	value := m.MatchedValue
 	if value == "" {
@@ -140,20 +140,37 @@ func matchText(m auditlog.Match) string {
 	return s
 }
 
+// fence returns a code fence longer than any run of backticks in the text, so
+// that a request cannot close it.
+func fence(text string) string {
+	longest, run := 0, 0
+	for _, r := range text {
+		if r == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	return strings.Repeat("`", max(3, longest+1))
+}
+
 // CasePrompt returns the user message for one event on one target.
 func CasePrompt(e *auditlog.Event, tg target.Target, engineVersion string) string {
 	status := ""
 	if e.Response != nil && e.Response.Status != 0 {
 		status = strconv.Itoa(e.Response.Status)
 	}
+	text := httpText(e.Request)
+	mark := fence(text)
 	out := []string{
 		fmt.Sprintf("Engine: %s %s", tg.Engine, engineVersion),
 		fmt.Sprintf("CRS: %s, paranoia level %d", tg.CRSVersion, tg.Paranoia),
 		"",
 		fmt.Sprintf("Request (blocked with status %s):", status),
-		"```http",
-		httpText(e.Request),
-		"```",
+		mark + "http",
+		text,
+		mark,
 		"Matched rules:",
 	}
 	for _, m := range e.Matches {

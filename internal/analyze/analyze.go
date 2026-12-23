@@ -154,8 +154,9 @@ func (a *Analyzer) Analyze(ctx context.Context, c *Cluster) *Suggestion {
 
 // Check compares an exclusion with the event it is for. The request text in
 // the prompt comes from whoever sent it, so the model's answer is not trusted:
-// an exclusion may only name rules that matched, must have a scope, and the
-// scope must match the event.
+// an exclusion may only name rules that matched, on the target they matched,
+// and needs a path scope that matches the event without matching any path. A
+// whole rule may be removed only when no target of it can be excluded.
 func Check(d *ir.Document, c *Cluster) error {
 	r := c.Event.Request
 	for i, e := range d.Exclusions {
@@ -170,6 +171,14 @@ func Check(d *ir.Document, c *Cluster) error {
 		if !pathMatches(e.Scope.Path, r.Path) {
 			return fmt.Errorf("exclusions[%d]: the path scope does not match %s", i, r.Path)
 		}
+		if r.Path != "/" && pathMatches(e.Scope.Path, "/") || pathMatches(e.Scope.Path, unrelatedPath) {
+			return fmt.Errorf("exclusions[%d]: the path scope matches any path", i)
+		}
+		for _, id := range e.RuleIDs {
+			if err := checkTarget(e, id, c.Event.Matches); err != nil {
+				return fmt.Errorf("exclusions[%d]: %w", i, err)
+			}
+		}
 		if len(e.Scope.Methods) > 0 && !slices.Contains(e.Scope.Methods, r.Method) {
 			return fmt.Errorf("exclusions[%d]: the method scope does not include %s", i, r.Method)
 		}
@@ -180,6 +189,73 @@ func Check(d *ir.Document, c *Cluster) error {
 		}
 	}
 	return nil
+}
+
+// unrelatedPath is a path that no exclusion for a real endpoint matches.
+const unrelatedPath = "/tamiz-unrelated-path/0/x"
+
+// checkTarget compares an exclusion with the targets one rule reported. A
+// chained rule can report a variable of its last link (TX:1, MATCHED_VAR) that
+// does not say which target to exclude; those are left to the harness.
+func checkTarget(e ir.Exclusion, id int, matches []auditlog.Match) error {
+	excludable, opaque := false, false
+	for _, m := range matches {
+		if m.RuleID != id {
+			continue
+		}
+		collection, key, _ := strings.Cut(m.Target, ":")
+		switch {
+		case m.Target == "" || collection == "TX" || strings.HasPrefix(collection, "MATCHED_VAR"):
+			opaque = true
+		case excludableCollection(collection):
+			excludable = true
+			if e.Action == ir.RemoveTarget && sameTarget(e.Target, collection, key) {
+				return nil
+			}
+		}
+	}
+	switch {
+	case opaque:
+		return nil
+	case e.Action == ir.RemoveRule && excludable:
+		return fmt.Errorf("removes rule %d, but its target can be excluded instead", id)
+	case e.Action == ir.RemoveTarget:
+		return fmt.Errorf("rule %d did not match on that target", id)
+	}
+	return nil
+}
+
+// family folds the variables that hold the same data.
+func family(collection string) string {
+	switch collection {
+	case "ARGS_GET", "ARGS_POST":
+		return "ARGS"
+	case "ARGS_GET_NAMES", "ARGS_POST_NAMES":
+		return "ARGS_NAMES"
+	}
+	return collection
+}
+
+func excludableCollection(c string) bool {
+	switch family(c) {
+	case "ARGS", "ARGS_NAMES", "REQUEST_COOKIES", "REQUEST_COOKIES_NAMES", "REQUEST_HEADERS", "REQUEST_HEADERS_NAMES", "XML", "FILES", "FILES_NAMES":
+		return true
+	}
+	return ir.IsScalar(c)
+}
+
+func sameTarget(t *ir.Target, collection, key string) bool {
+	if t == nil || family(t.Collection) != family(collection) {
+		return false
+	}
+	if t.Key == "" || t.Collection == "XML" {
+		return true
+	}
+	if t.KeyIsRegex() {
+		re, err := regexp.Compile("(?i)" + strings.Trim(t.Key, "/"))
+		return err == nil && re.MatchString(key)
+	}
+	return strings.EqualFold(t.Key, key)
 }
 
 func pathMatches(p *ir.PathScope, path string) bool {
