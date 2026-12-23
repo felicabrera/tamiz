@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.0](https://github.com/felicabrera/tamiz/compare/v0.3.0...v0.4.0) (2026-12-23)
+
+
+### Features
+
+* **cli:** add tamiz analyze ([e6cc3ee](https://github.com/felicabrera/tamiz/commit/e6cc3ee8232eb5d6786799db6850879ff2b884cf))
+* **replay:** load an exclusion document with --exclusion ([0f2eea9](https://github.com/felicabrera/tamiz/commit/0f2eea989cf1c98122ad8799f8ff73ffd288cc21))
+* **schemas:** add the dataset example schema ([3a6f28c](https://github.com/felicabrera/tamiz/commit/3a6f28ccfc5e223df190d6c3484aec71d4851109))
+* **schemas:** allow a gold exclusion per target in bench cases ([4a9602f](https://github.com/felicabrera/tamiz/commit/4a9602ff4f73cc869aef0c7402d4cb2c5cc1f537))
+* **tamizgen:** generate labeled traffic for training and bench ([cad8bb6](https://github.com/felicabrera/tamiz/commit/cad8bb6e2abfbc15425585d10d095d3efe172567))
+* **tamiztrain:** turn the dataset into fine-tuning data ([9b0c85d](https://github.com/felicabrera/tamiz/commit/9b0c85dac197eaf17b5d47f4932a5dd80300e28e))
+* **validate:** probe JSON, multipart and XML bodies ([b6a2467](https://github.com/felicabrera/tamiz/commit/b6a246745f66f102ec9ba0562645fbf74a891fa5))
+
+
+### Bug Fixes
+
+* **analyze:** accept only literal scopes with known identifier patterns ([33d46c9](https://github.com/felicabrera/tamiz/commit/33d46c9440462547113d8dc86795d1fe103fc2c7))
+* **analyze:** keep log contents local and check exclusion targets ([c5127d4](https://github.com/felicabrera/tamiz/commit/c5127d4a51bcbf572f11d945d0557f845407a742))
+* **analyze:** refuse the root prefix and negated classes in keys ([b16eced](https://github.com/felicabrera/tamiz/commit/b16eced4919ada5df91db2b653889dbc2950a1bb))
+* **analyze:** reject open path scopes and whole collections ([451d9a3](https://github.com/felicabrera/tamiz/commit/451d9a3d074503c0180d52143797832b482c1f82))
+* **render:** write XML targets as XML:/* so every engine applies them ([60fb9c2](https://github.com/felicabrera/tamiz/commit/60fb9c2107b8d1b3a1434c1c248126d620216003))
+* **schemas:** accept events of the in-process Coraza engine ([686c2ab](https://github.com/felicabrera/tamiz/commit/686c2abc7717457763c87e870143f1f18661253f))
+* **tamizgen:** make attack cases harder and spread them over applications ([73ef278](https://github.com/felicabrera/tamiz/commit/73ef2787e0cb711d0f6f3101e9bd56087a8d9655))
+* **tamiztrain:** pin tokenizers below 1.0 ([f5f5700](https://github.com/felicabrera/tamiz/commit/f5f57007d1df2bd046053b5b7210250a3a4f8e92))
+* **validate:** neutralize every value that hides a probe ([39d2872](https://github.com/felicabrera/tamiz/commit/39d28720be19416da98c1398f73aa30efc1506a1))
+* **validate:** probe an argument when a rule is removed over an XML match ([007579b](https://github.com/felicabrera/tamiz/commit/007579b6c01634d25edc1303eeb6034d6f629f51))
+
 ## [0.3.0](https://github.com/felicabrera/tamiz/compare/v0.2.0...v0.3.0) (2026-12-20)
 
 
