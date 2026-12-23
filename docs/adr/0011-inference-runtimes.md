@@ -16,3 +16,7 @@ Local measurements on the development machine (M5 Pro, 48 GB) with a 35B MoE mod
 ## Consequences
 
 Users can choose the runtime that fits their hardware. Benchmark tables are longer, but comparable.
+
+## Addendum, 2026-12-23: key order
+
+llama.cpp builds its grammar with the keys of an object in the order of `properties` in the schema. A model trained on another order cannot write the key it expects next, and skips it when it is optional: an early checkpoint left `target` out of 28 of 32 answers for this reason, although most of its decisions were right. `tamiztrain` therefore writes every training answer in the order of the schema. Changing the order of `properties` in `schemas/exclusion.schema.json` changes what a trained model must emit, so it needs a schema version bump and new training data.
