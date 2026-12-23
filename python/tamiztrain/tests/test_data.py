@@ -3,6 +3,9 @@ from random import Random
 from typing import Any
 
 from tamiztrain.data import convert
+from tokenizers import Tokenizer
+from tokenizers.models import WordLevel
+from tokenizers.pre_tokenizers import Whitespace
 
 
 def example(decision: str, body: str = "a=1") -> dict[str, Any]:
@@ -37,3 +40,9 @@ def test_answer_is_the_last_message_and_valid_json() -> None:
     assert msgs[0] == {"role": "system", "content": "SYS"}
     assert "942100" in msgs[1]["content"]
     assert json.loads(msgs[2]["content"])["decision"] == "false_positive"
+
+
+def test_tokenizer_api_that_the_command_uses() -> None:
+    t = Tokenizer(WordLevel({"a": 0, "b": 1}, unk_token="a"))
+    t.pre_tokenizer = Whitespace()
+    assert len(t.encode("a b a", add_special_tokens=False).ids) == 3

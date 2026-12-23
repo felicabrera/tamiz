@@ -5,7 +5,7 @@ description = "Turns the Tamiz dataset into fine-tuning data and holds the train
 readme = "README.md"
 requires-python = ">=3.13"
 license = "Apache-2.0"
-dependencies = ["tamiz-contracts", "tamizbench", "tokenizers>=0.21"]
+dependencies = ["tamiz-contracts", "tamizbench", "tokenizers>=0.21,<1"]
 
 [project.scripts]
 tamiztrain = "tamiztrain.data:main"

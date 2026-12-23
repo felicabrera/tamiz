@@ -83,8 +83,7 @@ def main() -> int:
         p.error("--attack-share must be at least 0 and below 1")
 
     schema = cast(dict[str, Any], json.loads((a.schemas / "exclusion.schema.json").read_text()))
-    # The library ships no complete type information.
-    tokenizer = cast(Any, Tokenizer).from_file(str(a.tokenizer))
+    tokenizer = Tokenizer.from_file(str(a.tokenizer))
 
     def count(text: str) -> int:
         return len(tokenizer.encode(text, add_special_tokens=False).ids)
