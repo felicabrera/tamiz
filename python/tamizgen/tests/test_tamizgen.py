@@ -131,3 +131,20 @@ def test_matched_target_of_chained_rules() -> None:
     for target in ("TX:1", "", "TX:paramcounter_ARGS_NAMES:a"):
         with pytest.raises(Unsolved, match="no excludable target"):
             matched_target(target)
+
+
+def test_injected_attacks_avoid_code_fields_and_keep_a_control() -> None:
+    rich = 0
+    for t in TEMPLATES:
+        for seed in range(6):
+            made = attacks.injected(t, Random(seed))
+            if made is None:
+                continue
+            _, request, control = made
+            changed = [s for s in request.slots() if s[0] == "cookie"]
+            rich += request.encode() != control.encode()
+            assert request.path == control.path
+            assert len(changed) == len(request.cookies)
+    assert rich > 50
+    assert attacks.may_hold_code(("body", "steps", 0, "run"))
+    assert not attacks.may_hold_code(("body", "subject"))

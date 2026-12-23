@@ -47,26 +47,43 @@ def pool(app: str) -> str:
     return "test" if split_of(app) == "test" else "train"
 
 
-def injected(tpl: Template, r: Random) -> tuple[str, list[Request]] | None:
-    """The template's first request with a payload in one of its fields."""
+# Fields that legitimately hold code, markup, queries or patterns. A payload
+# there could be real content, so its label would be a guess.
+CODE_FIELDS = frozenset(
+    ["actions", "answer", "body", "command", "comment", "content", "css", "description", "expr", "expression", "filter", "Filter", "html", "label", "mapping", "message", "metrics", "native_filters", "onClick", "onlinetext_editor[text]", "pattern", "product[description]", "query", "Query", "raw", "rawSql", "regex", "run", "samples", "script", "search", "sql", "statement", "value", "when", "wpTextbox1", "wpEditToken"]
+)
+
+
+def may_hold_code(slot: Slot) -> bool:
+    return any(part in CODE_FIELDS for part in slot[1:])
+
+
+def injected(tpl: Template, r: Random) -> tuple[str, Request, Request] | None:
+    """(family, request, control). The request has a payload in one field. In
+    half of them the other fields keep their usual values, so plain neighbors
+    do not give the attack away. The control always has plain neighbors: what
+    the engine detects there is the payload."""
     base = tpl.cluster(r)[0]
     slots: list[Slot] = [s for s in base.slots() if s[0] != "cookie"]
-    if not slots:
+    open_slots = [s for s in slots if not may_hold_code(s)]
+    if not open_slots:
         return None
     family = r.choice(list(PAYLOADS[pool(tpl.app)]))
     payload = r.choice(PAYLOADS[pool(tpl.app)][family]).format(
         w=r.choice(v.THINGS), n=r.randint(2, 99)
     )
-    # The other fields get plain values: the attack is the only finding.
+    slot = r.choice(open_slots)
+    plain = base
     for s in slots:
-        base = base.with_value(s, r.choice([*v.THINGS, str(r.randint(1, 99))]))
-    base.cookies = {}
-    return family, [base.with_value(r.choice(slots), payload)]
+        plain = plain.with_value(s, r.choice([*v.THINGS, str(r.randint(1, 99))]))
+    plain.cookies = {}
+    control = plain.with_value(slot, payload)
+    return family, base.with_value(slot, payload) if r.random() < 0.5 else control, control
 
 
-def scan(app: str, r: Random) -> tuple[str, list[Request]]:
+def scan(app: str, r: Random) -> tuple[str, Request, Request]:
     method, path = r.choice(SCANS[pool(app)])
     req = Request(method=method, path=path, host=f"{app}.example")
     if r.random() < 0.3:
         req.agent = r.choice(SCANNERS)
-    return "scan", [req]
+    return "scan", req, req

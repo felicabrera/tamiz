@@ -162,6 +162,17 @@ class Labeler:
                 raise Rejected("hidden matches")
         return got[:n]
 
+    def attack_replays(
+        self, target: str, request: dict[str, Any], control: dict[str, Any]
+    ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+        got = self.replay(target, [request] * STABLE_REPLAYS + [control])
+        for r in got:
+            if not r["blocked"] or not r.get("event"):
+                raise Rejected("attack not blocked")
+        if len({tuple(rule_ids(r)) for r in got[:-1]}) != 1:
+            raise Rejected("hidden matches")
+        return got[:1], got[-1]
+
     def attack(self, job: Job, target: str) -> Labeled:
         r = job.rng
         made = (
@@ -171,19 +182,21 @@ class Labeler:
         )
         if made is None:
             raise Rejected("no field to inject")
-        family, reqs = made
-        requests = [q.encode() for q in reqs]
-        results = self.stable(target, requests)
-        event = results[0].get("event")
+        family, request, control = made
+        requests = [request.encode()]
+        # The rules must repeat; the field each one names may change.
+        results, checked = self.attack_replays(target, requests[0], control.encode())
+        found = [
+            m
+            for m in items(checked["event"].get("matches"))
+            if is_detection(int(m["rule_id"])) and int(m["rule_id"]) >= 913000
+        ]
         # The method rule alone says nothing about the attack.
-        if not results[0]["blocked"] or not event:
-            raise Rejected("attack not blocked")
-        found = [m for m in items(event.get("matches")) if is_detection(int(m["rule_id"]))]
-        evidence = [m for m in found if int(m["rule_id"]) >= 913000]
-        if job.kind == "injection" and not any(
-            str(m.get("target", "")).startswith(("ARGS", "XML", "REQUEST_BODY")) for m in evidence
-        ):
-            raise Rejected("attack without evidence")
+        evidence = [
+            m
+            for m in found
+            if job.kind == "scan" or str(m.get("target", "")).startswith(("ARGS", "XML", "TX:"))
+        ]
         if not evidence:
             raise Rejected("attack without evidence")
         what = {
