@@ -15,6 +15,8 @@ import (
 
 	"github.com/felicabrera/tamiz/internal/auditlog"
 	"github.com/felicabrera/tamiz/internal/engine"
+	"github.com/felicabrera/tamiz/internal/ir"
+	"github.com/felicabrera/tamiz/internal/render"
 )
 
 // replayInput is one line of replay input: a Tamiz event as printed by
@@ -39,13 +41,15 @@ func newReplayCmd(stdin io.Reader) *cobra.Command {
 	var (
 		targetName  string
 		harnessFlag string
+		exclusion   string
 		timeout     time.Duration
 	)
 	cmd := &cobra.Command{
 		Use:   "replay --target TARGET [events.jsonl...]",
-		Short: "Send requests to an engine with plain CRS and print what it did",
-		Long: `Replay requests against one engine of the harness with CRS as released, no
-exclusion loaded. The input is JSON lines: Tamiz events as printed by
+		Short: "Send requests to an engine and print what CRS did",
+		Long: `Replay requests against one engine of the harness with CRS as released, or
+with the exclusion document given with --exclusion loaded, to see what still
+matches. The input is JSON lines: Tamiz events as printed by
 tamiz parse, or objects with an "id" and a "request" in the same shape. Each
 output line has the status, whether CRS blocked the request, the matched rule
 ids and the audit event the engine wrote. A request that cannot be sent is
@@ -75,7 +79,28 @@ TARGET is engine/crs-VERSION/plN, as for tamiz validate.`,
 				return err
 			}
 			defer func() { _ = eng.Close() }()
-			errs, err := eng.Load(ctx, []engine.Load{{Slot: 0, Target: tg}})
+			load := engine.Load{Slot: 0, Target: tg}
+			if exclusion != "" {
+				b, err := os.ReadFile(exclusion)
+				if err != nil {
+					return err
+				}
+				doc, err := ir.Parse(b)
+				if err != nil {
+					return fmt.Errorf("%s: %w", exclusion, err)
+				}
+				ro, err := render.Render(doc, render.Options{Engine: tg.Engine, IDBase: render.DefaultIDBase})
+				if err != nil {
+					if ro != nil {
+						for _, l := range ro.Lints {
+							_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "tamiz: %s: %s\n", l.Level, l.Message)
+						}
+					}
+					return err
+				}
+				load.BeforeCRS, load.AfterCRS = ro.BeforeCRS, ro.AfterCRS
+			}
+			errs, err := eng.Load(ctx, []engine.Load{load})
 			if err != nil {
 				return err
 			}
@@ -101,6 +126,7 @@ TARGET is engine/crs-VERSION/plN, as for tamiz validate.`,
 	}
 	f := cmd.Flags()
 	f.StringVarP(&targetName, "target", "t", "", "engine/crs-VERSION/plN (required)")
+	f.StringVarP(&exclusion, "exclusion", "x", "", "exclusion document to load with CRS (default: plain CRS)")
 	f.StringVar(&harnessFlag, "harness", "", "harness directory (default ./harness)")
 	f.DurationVar(&timeout, "timeout", 30*time.Minute, "overall time limit")
 	_ = cmd.MarkFlagRequired("target")
