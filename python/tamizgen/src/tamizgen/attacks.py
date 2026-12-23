@@ -50,7 +50,45 @@ def pool(app: str) -> str:
 # Fields that legitimately hold code, markup, queries or patterns. A payload
 # there could be real content, so its label would be a guess.
 CODE_FIELDS = frozenset(
-    ["actions", "answer", "body", "command", "comment", "content", "css", "description", "expr", "expression", "filter", "Filter", "html", "label", "mapping", "message", "metrics", "native_filters", "onClick", "onlinetext_editor[text]", "pattern", "product[description]", "query", "Query", "raw", "rawSql", "regex", "run", "samples", "script", "search", "sql", "statement", "value", "when", "wpTextbox1", "wpEditToken"]
+    [
+        "actions",
+        "answer",
+        "body",
+        "command",
+        "comment",
+        "content",
+        "css",
+        "description",
+        "expr",
+        "expression",
+        "filter",
+        "Filter",
+        "html",
+        "label",
+        "mapping",
+        "message",
+        "metrics",
+        "native_filters",
+        "onClick",
+        "onlinetext_editor[text]",
+        "pattern",
+        "product[description]",
+        "query",
+        "Query",
+        "raw",
+        "rawSql",
+        "regex",
+        "run",
+        "samples",
+        "script",
+        "search",
+        "sql",
+        "statement",
+        "value",
+        "when",
+        "wpTextbox1",
+        "wpEditToken",
+    ]
 )
 
 
