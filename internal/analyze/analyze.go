@@ -210,7 +210,7 @@ func literalExcept(pattern, value string, exprs *regexp.Regexp) bool {
 			return false
 		}
 	}
-	re, err := regexp.Compile("^(?:" + pattern + ")$")
+	re, err := regexp.Compile("(?i)^(?:" + pattern + ")$")
 	return err == nil && re.MatchString(value)
 }
 
@@ -223,8 +223,7 @@ func unanchor(re string) (string, bool) {
 	return re, ok && ok2
 }
 
-// checkPath accepts the path of the event, the same path without its last
-// segment as a prefix, or an anchored pattern that is literal except for
+// checkPath accepts the exact path of the event, its directory as a prefix, or an anchored pattern that is literal except for
 // identifiers.
 func checkPath(p *ir.PathScope, path string) error {
 	if !pathMatches(p, path) {
@@ -232,7 +231,7 @@ func checkPath(p *ir.PathScope, path string) error {
 	}
 	switch p.Match {
 	case ir.MatchPrefix:
-		if p.Value != path && (p.Value == "/" || p.Value != path[:strings.LastIndex(path, "/")+1]) {
+		if p.Value == "/" || p.Value != path[:strings.LastIndex(path, "/")+1] {
 			return fmt.Errorf("the path scope %q is too broad", p.Value)
 		}
 	case ir.MatchRegex:
@@ -337,7 +336,7 @@ func sameTarget(t *ir.Target, collection, key string) bool {
 	}
 	if t.KeyIsRegex() {
 		k, ok := unanchor(strings.Trim(t.Key, "/"))
-		return ok && literalExcept(strings.ToLower(k), strings.ToLower(key), reNumExpr)
+		return ok && literalExcept(k, key, reNumExpr)
 	}
 	return strings.EqualFold(t.Key, key)
 }

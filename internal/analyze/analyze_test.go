@@ -112,6 +112,7 @@ func TestSameTargetPatterns(t *testing.T) {
 	for k, want := range map[string]bool{
 		`^json\.items\.[0-9]+\.text$`: true, `^json\.items\.\d+\.text$`: true,
 		`^json.items.[0-9]+.text$`: false, `json\.items\.[0-9]+\.text`: false, `^json\..*$`: false,
+		`^json\.items\.\D+\.text$`: false, `^\D+$`: false, `^JSON\.items\.[0-9]+\.text$`: true,
 	} {
 		tg := &ir.Target{Collection: "ARGS", Key: k, KeyMatch: ir.MatchRegex}
 		if got := sameTarget(tg, "ARGS_POST", "json.items.12.text"); got != want {
@@ -140,6 +141,19 @@ func TestCheckPathIdentifiers(t *testing.T) {
 		err := checkPath(&ir.PathScope{Match: ir.MatchRegex, Value: c.re}, c.path)
 		if (err == nil) != c.want {
 			t.Errorf("%s on %s: %v", c.re, c.path, err)
+		}
+	}
+}
+
+func TestCheckPathPrefix(t *testing.T) {
+	for _, c := range []struct {
+		prefix, path string
+		want         bool
+	}{
+		{"/", "/", false}, {"/", "/a", false}, {"/a", "/a", false}, {"/a/", "/a/b", true}, {"/a/", "/a/b/c", false},
+	} {
+		if err := checkPath(&ir.PathScope{Match: ir.MatchPrefix, Value: c.prefix}, c.path); (err == nil) != c.want {
+			t.Errorf("%s on %s: %v", c.prefix, c.path, err)
 		}
 	}
 }
