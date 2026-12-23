@@ -1,6 +1,6 @@
 """Typed access to the Tamiz JSON contracts."""
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 #: The schema_version of each schema this package targets (exclusion IR, audit
 #: event, verdict, TamizBench case and dataset example). It must match schemas/schemas.lock.
