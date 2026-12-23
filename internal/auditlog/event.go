@@ -11,7 +11,7 @@ import (
 )
 
 // SchemaVersion is the event schema version this package writes.
-const SchemaVersion = "0.1.0"
+const SchemaVersion = "0.2.0"
 
 // Formats.
 const (
