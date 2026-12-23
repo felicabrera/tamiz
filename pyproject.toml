@@ -49,6 +49,8 @@ exclude = ["python/tamizgen/src/tamizgen/apps.py"]
 pythonVersion = "3.13"
 typeCheckingMode = "strict"
 include = ["python"]
+# MLX is optional, macOS first and has no type information.
+exclude = ["**/.venv", "**/__pycache__", "**/mlx_lora.py", "**/test_mlx_lora.py"]
 venvPath = "."
 venv = ".venv"
 
