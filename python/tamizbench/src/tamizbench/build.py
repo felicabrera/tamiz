@@ -44,20 +44,26 @@ class Replayer:
     tamiz: Path
     harness: Path
 
-    def run(self, target: str, requests: dict[str, dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    def run(
+        self,
+        target: str,
+        requests: dict[str, dict[str, Any]],
+        exclusion: dict[str, Any] | None = None,
+    ) -> dict[str, dict[str, Any]]:
         with tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False) as f:
             for rid, req in requests.items():
                 f.write(json.dumps({"id": rid, "request": req}) + "\n")
             name = f.name
+        cmd = [str(self.tamiz), "replay", "-t", target, "--harness", str(self.harness), name]
+        doc = Path(name + ".exclusion.json")
         try:
-            p = subprocess.run(
-                [str(self.tamiz), "replay", "-t", target, "--harness", str(self.harness), name],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            if exclusion is not None:
+                doc.write_text(json.dumps(exclusion))
+                cmd += ["-x", str(doc)]
+            p = subprocess.run(cmd, capture_output=True, text=True, check=False)
         finally:
             Path(name).unlink(missing_ok=True)
+            doc.unlink(missing_ok=True)
         if p.returncode not in (0, 2):
             raise RuntimeError(f"tamiz replay {target}: {p.stderr.strip()}")
         out: dict[str, dict[str, Any]] = {}

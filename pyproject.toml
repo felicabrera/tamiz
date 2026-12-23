@@ -7,7 +7,7 @@ description = "Workspace root for the Python packages of Tamiz"
 requires-python = ">=3.13"
 readme = "README.md"
 license = "Apache-2.0"
-dependencies = ["tamiz-contracts", "tamizbench"]
+dependencies = ["tamiz-contracts", "tamizbench", "tamizgen"]
 
 [dependency-groups]
 dev = [
@@ -28,6 +28,7 @@ members = ["python/*"]
 [tool.uv.sources]
 tamiz-contracts = { workspace = true }
 tamizbench = { workspace = true }
+tamizgen = { workspace = true }
 
 [tool.ruff]
 line-length = 100
@@ -35,6 +36,13 @@ target-version = "py313"
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT"]
+
+[tool.ruff.lint.per-file-ignores]
+# Tables of templates and texts read better one entry per line.
+"python/tamizgen/src/tamizgen/{apps,attacks,values}.py" = ["E501"]
+
+[tool.ruff.format]
+exclude = ["python/tamizgen/src/tamizgen/apps.py"]
 
 [tool.pyright]
 pythonVersion = "3.13"
