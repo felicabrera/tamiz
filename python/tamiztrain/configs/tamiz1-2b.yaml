@@ -1,0 +1,25 @@
+# mlx_lm.lora configuration. Paths are relative to the working directory:
+# base/ holds the model, data/ the output of tamiztrain.
+# Base model: Qwen/Qwen3.5-2B, revision 15852e8c16.
+model: base/Qwen3.5-2B
+data: data/Qwen3.5-2B
+adapter_path: adapters/tamiz1-2b
+train: true
+fine_tune_type: lora
+mask_prompt: true
+seed: 0
+num_layers: -1
+batch_size: 2
+grad_accumulation_steps: 2
+grad_checkpoint: true
+max_seq_length: 4096
+iters: 2000
+learning_rate: 1.0e-4
+lora_parameters:
+  rank: 16
+  scale: 2.0
+  dropout: 0.0
+steps_per_report: 20
+steps_per_eval: 200
+val_batches: 40
+save_every: 200
