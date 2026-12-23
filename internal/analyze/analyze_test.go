@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/felicabrera/tamiz/internal/auditlog"
+	"github.com/felicabrera/tamiz/internal/ir"
 	"github.com/felicabrera/tamiz/internal/target"
 )
 
@@ -71,7 +72,14 @@ func TestAnalyzeChecksTheAnswer(t *testing.T) {
 		{"any path", answer("942100", `"path":{"match":"prefix","value":"/"},`, "app.example"), StatusRejected, "too broad"},
 		{"any path, regex", answer("942100", `"path":{"match":"regex","value":".*"},`, "app.example"), StatusRejected, "not anchored"},
 		{"open segment", answer("942100", `"path":{"match":"regex","value":"^/api/[^/]+/[0-9]+$"},`, "app.example"), StatusRejected, "is open"},
-		{"alternation", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[0-9]+|/x/y/z$"},`, "app.example"), StatusRejected, "not anchored"},
+		{"alternation", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[0-9]+|/x/y/z$"},`, "app.example"), StatusRejected, "segments"},
+		{"alternation in the last segment", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[0-9]+|.*$"},`, "app.example"), StatusRejected, "is open"},
+		{"group", answer("942100", `"path":{"match":"regex","value":"^/api/notes/(42|.+)$"},`, "app.example"), StatusRejected, "is open"},
+		{"negated class", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[^x]+$"},`, "app.example"), StatusRejected, "is open"},
+		{"optional", answer("942100", `"path":{"match":"regex","value":"^/api/notes?/[0-9]+$"},`, "app.example"), StatusRejected, "is open"},
+		{"cut segment", answer("942100", `"path":{"match":"prefix","value":"/api/no"},`, "app.example"), StatusRejected, "too broad"},
+		{"key alternation", strings.Replace(answer("942100", good, "app.example"), `"key":"json.text"`, `"key":"^json\\.text|a.*$","key_match":"regex"`, 1), StatusRejected, "that target"},
+		{"digits", answer("942100", `"path":{"match":"regex","value":"^/api/notes/\\d+$"},`, "app.example"), StatusSuggested, ""},
 		{"identifier segment", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[^/]+$"},`, "app.example"), StatusSuggested, ""},
 		{"short prefix", answer("942100", `"path":{"match":"prefix","value":"/api/"},`, "app.example"), StatusRejected, "too broad"},
 		{"prefix", answer("942100", `"path":{"match":"prefix","value":"/api/notes/"},`, "app.example"), StatusSuggested, ""},
@@ -97,6 +105,56 @@ func TestAnalyzeChecksTheAnswer(t *testing.T) {
 				t.Errorf("target = %s", s.Target)
 			}
 		})
+	}
+}
+
+func TestSameTargetPatterns(t *testing.T) {
+	for k, want := range map[string]bool{
+		`^json\.items\.[0-9]+\.text$`: true, `^json\.items\.\d+\.text$`: true,
+		`^json.items.[0-9]+.text$`: false, `json\.items\.[0-9]+\.text`: false, `^json\..*$`: false,
+		`^json\.items\.\D+\.text$`: false, `^\D+$`: false, `^JSON\.items\.[0-9]+\.text$`: true,
+	} {
+		tg := &ir.Target{Collection: "ARGS", Key: k, KeyMatch: ir.MatchRegex}
+		if got := sameTarget(tg, "ARGS_POST", "json.items.12.text"); got != want {
+			t.Errorf("%s: %v", k, got)
+		}
+	}
+}
+
+func TestCheckPathIdentifiers(t *testing.T) {
+	uuid := "/u/4b8dc809-3b96-4378-a52d-f04f6fb3864c/x"
+	for _, c := range []struct {
+		re, path string
+		want     bool
+	}{
+		{`^/u/[0-9a-f-]+/x$`, uuid, true},
+		{`^/u/[0-9a-f-]{36}/x$`, uuid, true},
+		{`^/u/[0-9a-fA-F-]{36}/x$`, uuid, true},
+		{`^/u/[^/]+/x$`, uuid, true},
+		{`^/s/laptop-[0-9]+$`, "/s/laptop-40", true},
+		{`^/s/[a-z0-9-]+$`, "/s/laptop-40", true},
+		{`^/s/[a-z0-9-]+$`, "/s/admin", false},
+		{`^/api/[^/]+/users$`, "/api/v1/users", false},
+		{`^/files/README\.md$`, "/files/README.md", true},
+		{`^/files/README.md$`, "/files/README.md", false},
+	} {
+		err := checkPath(&ir.PathScope{Match: ir.MatchRegex, Value: c.re}, c.path)
+		if (err == nil) != c.want {
+			t.Errorf("%s on %s: %v", c.re, c.path, err)
+		}
+	}
+}
+
+func TestCheckPathPrefix(t *testing.T) {
+	for _, c := range []struct {
+		prefix, path string
+		want         bool
+	}{
+		{"/", "/", false}, {"/", "/a", false}, {"/a", "/a", false}, {"/a/", "/a/b", true}, {"/a/", "/a/b/c", false},
+	} {
+		if err := checkPath(&ir.PathScope{Match: ir.MatchPrefix, Value: c.prefix}, c.path); (err == nil) != c.want {
+			t.Errorf("%s on %s: %v", c.prefix, c.path, err)
+		}
 	}
 }
 

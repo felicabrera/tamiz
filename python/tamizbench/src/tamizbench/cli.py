@@ -335,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--quantization", default="")
     r.add_argument("--runtime", default="", help="serving runtime, e.g. llama.cpp or mlx-lm")
     r.add_argument("--runtime-version", default="")
-    r.add_argument("--bench-version", default="0.1.0")
+    r.add_argument("--bench-version", default="0.2.0")
     r.add_argument("--limit", type=int, default=0, help="run only the first N cases")
     r.add_argument("--tamiz", type=Path, default=Path("bin/tamiz"))
     r.add_argument("--harness", type=Path, default=Path("harness"))
