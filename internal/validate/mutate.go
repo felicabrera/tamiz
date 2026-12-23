@@ -107,15 +107,29 @@ func setCookie(r *engine.Request, name, value string) {
 }
 
 // Inject places payload at loc in a copy of r. It reports false when the
-// location cannot be written (for example a JSON body or REQUEST_URI).
+// location cannot be written (for example REQUEST_URI).
 func Inject(r engine.Request, loc Location, payload string) (engine.Request, bool) {
 	out := clone(r)
+	if loc.Collection == "XML" {
+		if !isXML(r) {
+			return out, false
+		}
+		var ok bool
+		out.Body, ok = injectXML(r.Body, payload)
+		return out, ok
+	}
 	if loc.Key == "" {
 		return out, false
 	}
 	_, query, _ := strings.Cut(r.URI, "?")
 	switch loc.Collection {
 	case "ARGS":
+		if !hasPair(query, loc.Key) {
+			if b, ok := injectBody(r, loc.Key, payload); ok {
+				out.Body = b
+				return out, true
+			}
+		}
 		switch {
 		case hasPair(query, loc.Key):
 			setQuery(&out, loc.Key, payload)
@@ -129,6 +143,10 @@ func Inject(r engine.Request, loc Location, payload string) (engine.Request, boo
 	case "ARGS_GET":
 		setQuery(&out, loc.Key, payload)
 	case "ARGS_POST":
+		if b, ok := injectBody(r, loc.Key, payload); ok {
+			out.Body = b
+			return out, true
+		}
 		if !isForm(r) {
 			return out, false
 		}
@@ -144,6 +162,17 @@ func Inject(r engine.Request, loc Location, payload string) (engine.Request, boo
 		return out, false
 	}
 	return out, true
+}
+
+// injectBody writes an argument into a JSON or multipart body.
+func injectBody(r engine.Request, key, payload string) (string, bool) {
+	switch {
+	case isJSON(r):
+		return injectJSON(r.Body, key, payload)
+	case isMultipart(r):
+		return injectMultipart(contentType(r), r.Body, key, payload)
+	}
+	return "", false
 }
 
 // WithPath returns a copy of r with another path and the same query.

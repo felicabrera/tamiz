@@ -366,6 +366,10 @@ func normalLocation(l Location) Location {
 	if isMethodLocation(l) {
 		return Location{Collection: "REQUEST_METHOD"}
 	}
+	if c == "XML" {
+		// ModSecurity 2 reports XML, the others XML:/*.
+		return Location{Collection: "XML"}
+	}
 	switch c {
 	case "ARGS_GET", "ARGS_POST":
 		c = "ARGS"
@@ -460,7 +464,7 @@ func neutralize(req engine.Request, base *engine.Result) engine.Request {
 			continue
 		}
 		loc := parseLocation(m.Target)
-		if loc.Key == "" {
+		if loc.Key == "" && loc.Collection != "XML" {
 			continue
 		}
 		if r, ok := Inject(req, loc, neutralValue); ok {
@@ -475,7 +479,10 @@ func neutralize(req engine.Request, base *engine.Result) engine.Request {
 func locations(e ir.Exclusion, base *engine.Result) []Location {
 	var out []Location
 	addLoc := func(l Location) {
-		if l.Key != "" && !slices.Contains(out, l) {
+		if l.Collection == "XML" {
+			l.Key = ""
+		}
+		if (l.Key != "" || l.Collection == "XML") && !slices.Contains(out, l) {
 			out = append(out, l)
 		}
 	}
@@ -501,14 +508,24 @@ var siblingNames = []string{"tamizsibling", "zz_tamiz_sibling_9"}
 // siblingOf returns a parameter next to loc that the exclusion does not
 // cover. A target without key covers the whole collection, so there is none.
 func siblingOf(e ir.Exclusion, loc Location) (Location, bool) {
+	if loc.Collection == "XML" {
+		return Location{}, false
+	}
+	// A sibling of a JSON value goes in the JSON body too, so that a regex key
+	// that covers more than its field is caught.
+	prefix := ""
+	if strings.HasPrefix(loc.Key, "json.") {
+		prefix = "json."
+	}
 	if e.Action == ir.RemoveRule {
-		return Location{Collection: loc.Collection, Key: siblingNames[0]}, true
+		return Location{Collection: loc.Collection, Key: prefix + siblingNames[0]}, true
 	}
 	t := e.Target
 	if t == nil || t.Key == "" {
 		return Location{}, false
 	}
 	for _, name := range siblingNames {
+		name = prefix + name
 		if t.KeyIsRegex() {
 			if re, err := regexp.Compile(t.Key); err == nil && re.MatchString(name) {
 				continue
