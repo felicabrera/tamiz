@@ -22,13 +22,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tamiz_contracts import SCHEMA_VERSIONS
+
 from tamizbench.cluster import Cluster, detections, is_detection
 from tamizbench.label import propose
 from tamizbench.sanitize import VERSION as SANITIZER_VERSION
 from tamizbench.sanitize import Sanitizer, leaks
 
 BUILDER_VERSION = "tamizbench-builder/0.1.0"
-CASE_SCHEMA_VERSION = "0.1.0"
+CASE_SCHEMA_VERSION = SCHEMA_VERSIONS["case"]
 
 # The CRS release lite cases are verified on (the LTS line, ADR 0013).
 PRIMARY_CRS = "4.25.2"

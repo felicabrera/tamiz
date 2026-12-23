@@ -8,7 +8,7 @@
   "required": ["schema_version", "id", "tiers", "label", "requests", "targets", "provenance"],
   "properties": {
     "schema_version": {
-      "const": "0.1.0"
+      "const": "0.2.0"
     },
     "id": {
       "type": "string",
@@ -36,7 +36,7 @@
           "enum": ["false_positive", "attack"]
         },
         "gold": {
-          "description": "A reference answer in the exclusion IR. Scoring uses the harness, not this document; it is used to compare minimality and for analysis.",
+          "description": "A reference answer in the exclusion IR, valid on every target of the case that has no gold of its own. Scoring uses the harness, not this document; it is used to compare minimality and for analysis.",
           "$ref": "exclusion.schema.json"
         },
         "gold_source": {
@@ -95,6 +95,16 @@
         "builder": {
           "description": "Name and version of the tool that built the case.",
           "type": "string"
+        },
+        "template": {
+          "description": "Traffic template of a synthetic case, as application/endpoint/variant.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "seed": {
+          "description": "Seed that regenerates a synthetic case with the same builder version.",
+          "type": "string",
+          "maxLength": 100
         },
         "notes": {
           "type": "string",
@@ -163,6 +173,10 @@
             "type": "integer",
             "minimum": 1
           }
+        },
+        "gold": {
+          "description": "The reference answer for this target, when label.gold does not apply to it. Engines name JSON arguments differently, and only Coraza applies regex keys in scoped exclusions.",
+          "$ref": "exclusion.schema.json"
         }
       }
     }

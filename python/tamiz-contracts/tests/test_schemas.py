@@ -41,7 +41,7 @@ def errors(name: str, doc: dict[str, Any]) -> list[str]:
 def test_schema_version_matches_lock() -> None:
     lock = load(SCHEMAS / "schemas.lock")
     for name in tamiz_contracts.SCHEMA_NAMES:
-        assert lock[f"{name}.schema.json"]["version"] == tamiz_contracts.SCHEMA_VERSION
+        assert lock[f"{name}.schema.json"]["version"] == tamiz_contracts.SCHEMA_VERSIONS[name]
 
 
 @pytest.mark.parametrize(

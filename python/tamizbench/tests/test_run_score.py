@@ -5,7 +5,13 @@ from typing import Any
 import pytest
 from tamizbench.prompt import case_prompt, system_prompt
 from tamizbench.run import extract_json, reproduces, targets_for
-from tamizbench.score import exclusion_validator, outcome_of_verdict, score_answer, summarize
+from tamizbench.score import (
+    exclusion_validator,
+    gold_for,
+    outcome_of_verdict,
+    score_answer,
+    summarize,
+)
 
 SCHEMAS = Path(__file__).resolve().parents[3] / "schemas"
 
@@ -145,6 +151,13 @@ def test_false_positive_scored_by_the_harness() -> None:
     assert row["score"] == pytest.approx(0.9)
     assert row["minimality_vs_gold"] == 1.0
     assert len(calls) == 2
+
+
+def test_gold_for_prefers_the_target() -> None:
+    c = case("false_positive", gold=GOOD)
+    c["targets"][0]["gold"] = GOOD | {"rationale": "modsec3"}
+    assert (gold_for(c, "modsec3/crs-4.25.2/pl2") or {})["rationale"] == "modsec3"
+    assert gold_for(c, "coraza/crs-4.25.2/pl2") == GOOD
 
 
 def test_verdict_outcomes() -> None:

@@ -118,6 +118,12 @@ def minimality(verdict: dict[str, Any]) -> float | None:
     return float(score) if score is not None else None
 
 
+def gold_for(case: dict[str, Any], target: str) -> dict[str, Any] | None:
+    """The reference answer for one target: its own, or the case's."""
+    own = next((t.get("gold") for t in case["targets"] if t["target"] == target), None)
+    return own or case["label"].get("gold")
+
+
 def score_answer(
     answer: dict[str, Any],
     case: dict[str, Any],
@@ -163,7 +169,7 @@ def score_answer(
         if outcome == "correct":
             m = row["minimality"] or 0.0
             row["score"] = 0.5 + m / 2
-            gold = case["label"].get("gold")
+            gold = gold_for(case, answer["target"])
             if gold:
                 gv = validate(answer["target"], case["requests"], gold)
                 gm = minimality(gv)

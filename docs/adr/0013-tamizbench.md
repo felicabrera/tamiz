@@ -13,7 +13,8 @@ The maintainer runs a production WAF (libmodsecurity 3 on nginx, CRS 4, blocking
 
 ### Cases
 
-- A case is one cluster of identical behavior: the same rules on the same target, method and path shape. It holds the request or requests to replay, the label (`false_positive` or `attack`), an optional gold exclusion in the exclusion IR, and its provenance. Cases are stored as JSON lines validated by `schemas/bench-case.schema.json`.
+- A case is one cluster of identical behavior: the same rules on the same target, method and path shape. It holds the request or requests to replay, the label (`false_positive` or `attack`), an optional gold exclusion in the exclusion IR, and its provenance. Cases are stored as JSON lines validated by `schemas/case.schema.json`.
+- Since case schema 0.2.0 a target can carry its own gold exclusion, because the right answer can depend on the engine: JSON arguments have different names, and only Coraza applies regex keys in scoped exclusions.
 - The model input is not stored. The runner replays the case's requests on the target being scored with `tamiz replay` and builds the prompt from the event that engine wrote, so the input always matches the engine and CRS release under test. The case stores, per verified target, the rule ids the replay must produce; a case that no longer reproduces is a bench error, not a model error.
 - Sources, each recorded in the case:
   - `owned-production`: clusters from the maintainer's own WAF, sanitized (below). False positive labels come from the maintainer's tuned configuration (matched but not blocked, or covered by a documented exclusion) and the maintainer's review; attack labels from requests the tuned configuration blocks and the maintainer confirms. Where the maintainer's own exclusion can be expressed in the IR, it is the gold exclusion.
