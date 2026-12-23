@@ -258,6 +258,9 @@ func suggestionText(s *analyze.Suggestion) string {
 	if s.Reason != "" {
 		p("  reason:   %s", printable(s.Reason))
 	}
+	if len(s.Unverified) > 0 {
+		p("  check:    the log does not name the target of rules %s; review them or use --validate", strings.Trim(fmt.Sprint(s.Unverified), "[]"))
+	}
 	if s.Verdict != nil {
 		p("  harness:  %s", printable(summary(s.Verdict)))
 	}
