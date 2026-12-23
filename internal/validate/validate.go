@@ -509,6 +509,11 @@ var siblingNames = []string{"tamizsibling", "zz_tamiz_sibling_9"}
 // cover. A target without key covers the whole collection, so there is none.
 func siblingOf(e ir.Exclusion, loc Location) (Location, bool) {
 	if loc.Collection == "XML" {
+		// CRS reads all the XML text as one target, so it has no sibling. A
+		// removed rule also stops protecting the arguments, so probe one.
+		if e.Action == ir.RemoveRule {
+			return Location{Collection: "ARGS", Key: siblingNames[0]}, true
+		}
 		return Location{}, false
 	}
 	// A sibling of a JSON value goes in the JSON body too, so that a regex key

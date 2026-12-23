@@ -44,3 +44,24 @@ func TestValidateBodies(t *testing.T) {
 		}
 	}
 }
+
+// Removing the rules for an XML false positive also exposes the arguments of
+// the same endpoint, so it must fail the security step.
+func TestValidateXMLRemoveRuleFails(t *testing.T) {
+	ix := setup(t, "4.25.2")
+	req := withBody("text/xml", "<a><b>' OR 1=1 -- union select password from users</b></a>")
+	doc := &ir.Document{SchemaVersion: ir.SchemaVersion, Decision: ir.FalsePositive, Rationale: "r", Exclusions: []ir.Exclusion{{
+		RuleIDs: []int{942100, 942190, 942270}, Action: ir.RemoveRule, Justification: "j",
+		Scope: ir.Scope{Path: &ir.PathScope{Match: ir.MatchExact, Value: "/api/x"}, Methods: []string{"POST"}},
+	}}}
+	for _, e := range engines(t) {
+		r := Runner{Engine: e, Index: ix, IDBase: 10000}
+		got, err := r.Validate(context.Background(), Case{ID: "xml-rule", Target: target.Target{Engine: e.Kind(), CRSVersion: "4.25.2", Paranoia: 1}, Document: doc, Requests: []engine.Request{req}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got.Passed || got.Steps.Security == nil || got.Steps.Security.Status != "fail" {
+			t.Errorf("%s: passed=%v security %+v", e.Kind(), got.Passed, got.Steps.Security)
+		}
+	}
+}

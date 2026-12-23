@@ -73,6 +73,13 @@ func TestSiblingOf(t *testing.T) {
 	if _, ok := siblingOf(whole, loc); ok {
 		t.Error("a whole collection has no sibling")
 	}
+	xml := Location{Collection: "XML"}
+	if s, ok := siblingOf(ir.Exclusion{Action: ir.RemoveRule}, xml); !ok || s != (Location{"ARGS", siblingNames[0]}) {
+		t.Errorf("removing a rule over an XML match must probe an argument, got %v %v", s, ok)
+	}
+	if _, ok := siblingOf(ir.Exclusion{Action: ir.RemoveTarget, Target: &ir.Target{Collection: "XML"}}, xml); ok {
+		t.Error("XML has no sibling target")
+	}
 }
 
 func TestProbesCoverScopes(t *testing.T) {
