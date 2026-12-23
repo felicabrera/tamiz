@@ -26,6 +26,7 @@ All lines use [Semantic Versioning](https://semver.org/) and stay below 1.0 unti
 | Exclusion IR schema | `schemas/exclusion.schema.json`, `schema_version` field of every IR document | the IR changes; a major bump is a breaking change for models |
 | Audit event schema | `schemas/event.schema.json`, `schema_version` field | the normalized event changes |
 | Verdict schema | `schemas/verdict.schema.json`, `schema_version` field; verdicts also carry `harness_version` | the verdict changes |
+| Dataset example schema | `schemas/example.schema.json`, `schema_version` field | the example format changes |
 | Python packages | `pyproject.toml` of each package, tags `<package>-vX.Y.Z` | any release of the package |
 | Dataset | Hugging Face dataset tags `v0.1`, `v0.2` (below 1.0 until the first public model) | new data, new splits or new labels |
 | TamizBench | Hugging Face tags `v0.1`, `v0.2` (below 1.0 until the first public model); the case schema has its own `schema_version` | cases, prompt, protocol or scoring change |

@@ -21,6 +21,7 @@ const (
 	Event     = "event.schema.json"
 	Verdict   = "verdict.schema.json"
 	Case      = "case.schema.json"
+	Example   = "example.schema.json"
 )
 
 var (

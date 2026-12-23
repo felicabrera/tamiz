@@ -4,8 +4,12 @@
     "sha256": "40b2e73e2b518e064c5a8333f792a3812e70104e74e9e16a7a4907cfdcece3aa"
   },
   "event.schema.json": {
+    "version": "0.2.0",
+    "sha256": "074e233560f8a37c31627ef267be849836e13d9e1da14fd82c3451cd57c8e982"
+  },
+  "example.schema.json": {
     "version": "0.1.0",
-    "sha256": "cc8a35daf92f2116f45bb4a4603f6ed56aacb27cb9553472fd53b7839b7bfd7d"
+    "sha256": "5dba55317a70cd0e3f270df799902afdaec2a1d2b3820e9e6a608d97ecd2941b"
   },
   "exclusion.schema.json": {
     "version": "0.1.0",

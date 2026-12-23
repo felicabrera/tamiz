@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/felicabrera/tamiz/schemas/example.schema.json",
+  "title": "Tamiz dataset example",
+  "description": "One labeled cluster of the training dataset, stored as JSON lines (ADR 0014). The events are what the engine wrote for the requests; the answer passed the harness.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "split",
+    "app",
+    "target",
+    "requests",
+    "events",
+    "answer",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^tz-[0-9a-f]{16}$"
+    },
+    "split": {
+      "enum": [
+        "train",
+        "val"
+      ]
+    },
+    "app": {
+      "description": "Kind of application. A whole application belongs to one split.",
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,62}$"
+    },
+    "target": {
+      "type": "string",
+      "pattern": "^(modsec2|modsec3|coraza)/crs-[0-9]+\\.[0-9]+\\.[0-9]+/pl[1-4]$"
+    },
+    "requests": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "case.schema.json#/$defs/request"
+      }
+    },
+    "events": {
+      "description": "One event per request, in the same order.",
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "items": {
+        "$ref": "event.schema.json"
+      }
+    },
+    "answer": {
+      "$ref": "exclusion.schema.json"
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "generator",
+        "template",
+        "seed",
+        "created",
+        "engine_version",
+        "label_source"
+      ],
+      "properties": {
+        "generator": {
+          "description": "Name and version of the generator.",
+          "type": "string"
+        },
+        "template": {
+          "description": "Traffic template, as application/endpoint, or attack/family.",
+          "type": "string",
+          "maxLength": 200
+        },
+        "seed": {
+          "description": "Regenerates the example with the same generator version.",
+          "type": "string",
+          "maxLength": 100
+        },
+        "created": {
+          "type": "string",
+          "format": "date"
+        },
+        "engine_version": {
+          "type": "string"
+        },
+        "label_source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "description": "oracle: the rule-based oracle. construction: the request was written as an attack. teacher: a model.",
+              "enum": [
+                "oracle",
+                "construction",
+                "teacher"
+              ]
+            },
+            "name": {
+              "description": "Name and version, or the model name.",
+              "type": "string"
+            },
+            "revision": {
+              "description": "Exact model revision, for a teacher.",
+              "type": "string"
+            }
+          },
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "teacher"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "revision"
+            ]
+          }
+        },
+        "verdict": {
+          "description": "The harness verdict that accepted the answer. Attack answers propose no exclusion and have none.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "harness_version",
+            "passed"
+          ],
+          "properties": {
+            "harness_version": {
+              "type": "string"
+            },
+            "passed": {
+              "const": true
+            },
+            "minimality": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}
