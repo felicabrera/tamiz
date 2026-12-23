@@ -26,11 +26,34 @@ from tokenizers import Tokenizer
 TEMPLATE_TOKENS = 32
 
 
-def messages(example: dict[str, Any], system: str) -> list[dict[str, str]]:
+def in_schema_order(value: Any, node: dict[str, Any], schema: dict[str, Any]) -> Any:
+    """The same value with object keys in the order the schema lists them.
+
+    Servers that constrain the output with a grammar built from the schema
+    (llama.cpp) only accept that order. A model trained on another one is cut
+    off from the key it wants to write next and leaves optional keys out.
+    """
+    if "$ref" in node:
+        name = str(node["$ref"]).removeprefix("#/$defs/")
+        node = cast(dict[str, Any], schema["$defs"][name])
+    if isinstance(value, list):
+        items = cast(dict[str, Any], node.get("items", {}))
+        return [in_schema_order(v, items, schema) for v in cast(list[Any], value)]
+    if isinstance(value, dict):
+        obj = cast(dict[str, Any], value)
+        props = cast(dict[str, dict[str, Any]], node.get("properties", {}))
+        if unknown := set(obj) - set(props):
+            raise ValueError(f"keys not in the schema: {sorted(unknown)}")
+        return {k: in_schema_order(obj[k], p, schema) for k, p in props.items() if k in obj}
+    return value
+
+
+def messages(example: dict[str, Any], system: str, schema: dict[str, Any]) -> list[dict[str, str]]:
     user = case_prompt(
         example["events"], example["target"], example["provenance"]["engine_version"]
     )
-    answer = json.dumps(example["answer"], ensure_ascii=False, separators=(",", ":"))
+    ordered = in_schema_order(example["answer"], schema, schema)
+    answer = json.dumps(ordered, ensure_ascii=False, separators=(",", ":"))
     return [
         {"role": "system", "content": system},
         {"role": "user", "content": user},
@@ -41,6 +64,7 @@ def messages(example: dict[str, Any], system: str) -> list[dict[str, str]]:
 def convert(
     examples: Iterable[dict[str, Any]],
     system: str,
+    schema: dict[str, Any],
     count: Callable[[str], int],
     max_tokens: int,
     attack_share: float,
@@ -50,7 +74,7 @@ def convert(
     stats: Counter[str] = Counter()
     kept: dict[str, list[dict[str, Any]]] = {}
     for e in examples:
-        row = messages(e, system)
+        row = messages(e, system, schema)
         if sum(count(m["content"]) for m in row) + TEMPLATE_TOKENS > max_tokens:
             stats["too long"] += 1
             continue
@@ -96,6 +120,7 @@ def main() -> int:
             rows, stats = convert(
                 (json.loads(line) for line in f),
                 system_prompt(schema),
+                schema,
                 count,
                 a.max_tokens,
                 a.attack_share,
