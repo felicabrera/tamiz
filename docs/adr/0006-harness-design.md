@@ -41,3 +41,10 @@ The verdict is reusable for filtering, evaluation and reward. Step c is only as 
 - The probe rule answers with status 409, not 418: Apache httpd 2.4.62 turns `status:418` into a 500.
 - ModSecurity 2 refuses `SecPcreMatchLimit` inside a virtual host, so the shared base configuration loads at server level, followed by `SecRuleEngine Off`, and each slot turns the engine on.
 - Integration test packages share the harness containers and must run one at a time (`go test -p 1`).
+
+### Phase 2 implementation notes
+
+- Probes are written into JSON, multipart and XML bodies, so false positives in API and SOAP traffic get a security step. The engines name JSON values in `ARGS` differently (verified in the harness with CRS 4.25.2): the second element of `{"items": [..., {"n": v}]}` is `json.items.1.n` on Coraza 3.8.2, `json.items.array_1.n` on libmodsecurity 3.0.18 and `items.items.n` on ModSecurity 2.9.16, where all the elements of an array share one name.
+- An XML target is always rendered as `XML:/*`. The three engines apply that form; libmodsecurity 3.0.18 accepts `XML` without the XPath and ignores it.
+- Minimality version 1: an XML target is not a whole collection, because CRS rules read only `XML:/*` and nothing narrower exists. The other weights are those of version 0.
+- `tamiz replay --exclusion` loads a document next to CRS and shows what still matches. The dataset oracle needs it because a rule reports one match per request on Coraza, so excluding one argument can reveal another.
