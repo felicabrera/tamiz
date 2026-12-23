@@ -192,35 +192,67 @@ func Check(d *ir.Document, c *Cluster) error {
 	return nil
 }
 
-// checkPath accepts the path of the event, a prefix that leaves out only its
-// last segment, or an anchored pattern that is literal except in segments that
-// hold a number or an identifier.
+// Expressions an exclusion may use for the variable part of a path segment or
+// of a target key. None of them matches a slash or a dot. Everything else in a
+// pattern must be literal: the pattern comes from the model, and testing a free
+// expression against sample paths would not show what else it matches.
+var (
+	reIDExpr   = regexp.MustCompile(`\\d\+|\[0-9\]\+|\[0-9\]\{[0-9]+\}|\[(?:0-9|a-f|A-F){2,3}-?\](?:\+|\{[0-9]+\})`)
+	reNumExpr  = regexp.MustCompile(`\\d\+|\[0-9\]\+`)
+	reVerbatim = regexp.MustCompile(`^(?:[^\\.+*?()|\[\]{}^$]|\\[^0-9A-Za-z])*$`)
+)
+
+// literalExcept reports whether a pattern matches value and is literal apart
+// from the given expressions.
+func literalExcept(pattern, value string, exprs *regexp.Regexp) bool {
+	for _, lit := range exprs.Split(pattern, -1) {
+		if !reVerbatim.MatchString(lit) {
+			return false
+		}
+	}
+	re, err := regexp.Compile("^(?:" + pattern + ")$")
+	return err == nil && re.MatchString(value)
+}
+
+// slugExpr is accepted for a whole segment such as laptop-40.
+const slugExpr = "[a-z0-9-]+"
+
+func unanchor(re string) (string, bool) {
+	re, ok := strings.CutPrefix(re, "^")
+	re, ok2 := strings.CutSuffix(re, "$")
+	return re, ok && ok2
+}
+
+// checkPath accepts the path of the event, the same path without its last
+// segment as a prefix, or an anchored pattern that is literal except for
+// identifiers.
 func checkPath(p *ir.PathScope, path string) error {
 	if !pathMatches(p, path) {
 		return fmt.Errorf("the path scope does not match %s", path)
 	}
 	switch p.Match {
 	case ir.MatchPrefix:
-		rest := strings.TrimPrefix(path, p.Value)
-		if p.Value == "/" || strings.Contains(strings.TrimPrefix(rest, "/"), "/") {
+		if p.Value != path && (p.Value == "/" || p.Value != path[:strings.LastIndex(path, "/")+1]) {
 			return fmt.Errorf("the path scope %q is too broad", p.Value)
 		}
 	case ir.MatchRegex:
-		re, ok := strings.CutPrefix(p.Value, "^")
-		re, ok2 := strings.CutSuffix(re, "$")
-		// [^/] holds the separator that splits the segments.
-		want, got := strings.Split(strings.ReplaceAll(re, "[^/]", "[^\x00]"), "/"), strings.Split(path, "/")
-		if !ok || !ok2 || len(want) != len(got) {
-			return fmt.Errorf("the path scope %q is not anchored segment by segment", p.Value)
+		re, ok := unanchor(p.Value)
+		if !ok {
+			return fmt.Errorf("the path scope %q is not anchored", p.Value)
+		}
+		// [^/]+ holds the separator that splits the segments.
+		const anyID = "\x00"
+		want, got := strings.Split(strings.ReplaceAll(re, "[^/]+", anyID), "/"), strings.Split(path, "/")
+		if len(want) != len(got) {
+			return fmt.Errorf("the path scope %q does not have the segments of %s", p.Value, path)
 		}
 		for i, w := range want {
-			if w == regexp.QuoteMeta(got[i]) || w == got[i] && !strings.ContainsAny(w, `*+?()[]{}|\^$`) {
+			isID := PathShape(got[i]) != got[i]
+			isSlug := strings.Contains(got[i], "-") && strings.ContainsAny(got[i], "0123456789")
+			if w == anyID && isID || w == slugExpr && isSlug || literalExcept(w, got[i], reIDExpr) {
 				continue
 			}
-			c, err := regexp.Compile("^(?:" + w + ")$")
-			if err != nil || !c.MatchString(got[i]) || !strings.ContainsAny(got[i], "0123456789") && !reUUID.MatchString(got[i]) && !reHex.MatchString(got[i]) {
-				return fmt.Errorf("the path scope %q is open at %q", p.Value, got[i])
-			}
+			return fmt.Errorf("the path scope %q is open at %q", p.Value, got[i])
 		}
 	}
 	return nil
@@ -304,10 +336,8 @@ func sameTarget(t *ir.Target, collection, key string) bool {
 		return true
 	}
 	if t.KeyIsRegex() {
-		k := strings.Trim(t.Key, "/")
-		re, err := regexp.Compile("(?i)" + k)
-		return err == nil && strings.HasPrefix(k, "^") && strings.HasSuffix(k, "$") &&
-			re.MatchString(key) && !re.MatchString("tamizunrelated") && !re.MatchString("7")
+		k, ok := unanchor(strings.Trim(t.Key, "/"))
+		return ok && literalExcept(strings.ToLower(k), strings.ToLower(key), reNumExpr)
 	}
 	return strings.EqualFold(t.Key, key)
 }
