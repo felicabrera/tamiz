@@ -64,6 +64,7 @@ The prompt text is fixed in `prompt.py` and versioned with `PROMPT_VERSION`; sco
 
 | Bench version | Dataset tag | Cases | `bench.jsonl` SHA-256 |
 | --- | --- | --- | --- |
+| 0.2.0 | [`v0.2.0`](https://huggingface.co/datasets/felicabrera/TamizBench/tree/v0.2.0) | 200 (115 false positive, 85 attack; 169 in `full`; 146 synthetic) | `c430345ca753cc59a044fa9b2a7ec0337fb801448a144c768413682450281743` |
 | 0.1.0 | [`v0.1.0`](https://huggingface.co/datasets/felicabrera/TamizBench/tree/v0.1.0) | 54 (27 false positive, 27 attack; 50 in `full`) | `31ec7872543f9f8e5b74db036b77f0c0e16dd6ea5967b59cf55c83627f0c8936` |
 
 ## Baseline
