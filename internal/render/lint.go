@@ -113,7 +113,7 @@ func Lints(d *ir.Document, eng target.Engine) []Lint {
 		if e.Action == ir.RemoveRule {
 			add(LevelWarning, "remove-rule", "%s: disables rules %v entirely", p, e.RuleIDs)
 		}
-		if t := e.Target; t != nil && t.Key == "" && !ir.IsScalar(t.Collection) {
+		if t := e.Target; t.WholeCollection() {
 			add(LevelWarning, "whole-collection", "%s: removes the whole %s collection", p, t.Collection)
 		}
 	}

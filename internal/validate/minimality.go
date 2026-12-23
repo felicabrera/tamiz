@@ -2,8 +2,9 @@ package validate
 
 import "github.com/felicabrera/tamiz/internal/ir"
 
-// MinimalityVersion names the weights below (ADR 0006, version 0).
-const MinimalityVersion = "minimality-v0"
+// MinimalityVersion names the weights below (ADR 0006). Version 1 stopped
+// counting XML as a whole collection.
+const MinimalityVersion = "minimality-v1"
 
 // ExclusionMinimality scores one exclusion in [0, 1]; 1 is the narrowest.
 func ExclusionMinimality(e ir.Exclusion) float64 {
@@ -15,7 +16,7 @@ func ExclusionMinimality(e ir.Exclusion) float64 {
 		s -= 0.35
 	}
 	if t := e.Target; t != nil {
-		if t.Key == "" && !ir.IsScalar(t.Collection) {
+		if t.WholeCollection() {
 			s -= 0.2
 		}
 		if t.KeyIsRegex() {

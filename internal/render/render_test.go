@@ -95,6 +95,20 @@ func TestRenderRegexKey(t *testing.T) {
 	}
 }
 
+// libmodsecurity 3 ignores a scoped exclusion of XML without the XPath.
+func TestRenderXML(t *testing.T) {
+	for _, key := range []string{"", `,"key":"/*"`} {
+		d := doc(t, wrap(`{"rule_ids":[942100],"action":"remove_target","target":{"collection":"XML"`+key+`},"scope":{"methods":["POST"]},"justification":"j"}`))
+		out, err := Render(d, Options{Engine: target.ModSec3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(out.BeforeCRS, `ctl:ruleRemoveTargetById=942100;XML:/*"`) || len(out.Lints) != 0 {
+			t.Fatalf("key %q: %q %v", key, out.BeforeCRS, out.Lints)
+		}
+	}
+}
+
 func TestLintBlocksUnsafeKeys(t *testing.T) {
 	cases := []string{
 		`{"rule_ids":[1],"action":"remove_target","target":{"collection":"ARGS","key":"a,b"},"scope":{},"justification":"j"}`,

@@ -92,6 +92,16 @@ var scalars = []string{
 	"REQUEST_BASENAME", "REQUEST_LINE", "QUERY_STRING",
 }
 
+// XMLAll is the XPath CRS rules read from XML bodies: all the text at once.
+const XMLAll = "/*"
+
+// WholeCollection reports whether the target names a collection where a
+// narrower key could be given. XML is not one: CRS reads XML:/* only, so no
+// narrower exclusion exists.
+func (t *Target) WholeCollection() bool {
+	return t != nil && t.Key == "" && !IsScalar(t.Collection) && t.Collection != "XML"
+}
+
 // IsScalar reports whether collection is a single-valued variable.
 func IsScalar(collection string) bool { return slices.Contains(scalars, collection) }
 

@@ -209,6 +209,11 @@ func targetString(t *ir.Target) (string, error) {
 		return "", errors.New("remove_target without a target")
 	}
 	switch {
+	case t.Collection == "XML" && (t.Key == "" || t.Key == ir.XMLAll):
+		// Verified in the harness (CRS 4.25.2): XML:/* works on the three
+		// engines in both forms; libmodsecurity 3.0.18 accepts XML without a
+		// key and does not apply it.
+		return "XML:" + ir.XMLAll, nil
 	case t.Key == "":
 		return t.Collection, nil
 	case t.KeyIsRegex():

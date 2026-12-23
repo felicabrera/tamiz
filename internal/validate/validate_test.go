@@ -18,6 +18,11 @@ func TestMinimality(t *testing.T) {
 	if got := ExclusionMinimality(narrow); !near(got, 1) {
 		t.Errorf("narrow %v", got)
 	}
+	xml := narrow
+	xml.Target = &ir.Target{Collection: "XML"}
+	if got := ExclusionMinimality(xml); !near(got, 1) {
+		t.Errorf("XML has no narrower target, got %v", got)
+	}
 	broad := ir.Exclusion{RuleIDs: []int{1, 2, 3}, Action: ir.RemoveRule}
 	// 1 - 0.35 global - 0.35 remove_rule - 0.05 no method - 0.10 two extra ids
 	if got := ExclusionMinimality(broad); !near(got, 0.15) {
