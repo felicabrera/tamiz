@@ -84,6 +84,8 @@ tamiz analyze --endpoint http://127.0.0.1:8080/v1 /var/log/modsec_audit.log
 tamiz analyze --follow --json /var/log/modsec_audit.log   # watch the log, JSON lines
 ```
 
+`tamiz model pull` downloads a released model, pinned to a commit and a SHA-256, and prints the path to give to `llama-server` (see `tamiz model list`; the list is empty until the first model is released).
+
 Similar requests are grouped, so the model is asked once per group. Each answer is checked against the event before it is shown (see [ADR 0015](docs/adr/0015-analyze-command.md)), and `--validate` also runs it through the harness.
 
 Rendered exclusions are suggestions. Tamiz never writes to a WAF configuration; review the output before adding it to a WAF in blocking mode.

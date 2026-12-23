@@ -43,7 +43,7 @@ func newRootCmd(stdin io.Reader, stdout, stderr io.Writer) *cobra.Command {
 	root.SetOut(stdout)
 	root.SetErr(stderr)
 	root.SetIn(stdin)
-	root.AddCommand(newVersionCmd(), newParseCmd(stdin), newRenderCmd(stdin), newValidateCmd(stdin), newReplayCmd(stdin), newAnalyzeCmd(stdin), newCRSCmd())
+	root.AddCommand(newVersionCmd(), newParseCmd(stdin), newRenderCmd(stdin), newValidateCmd(stdin), newReplayCmd(stdin), newAnalyzeCmd(stdin), newModelCmd(), newCRSCmd())
 	return root
 }
 
