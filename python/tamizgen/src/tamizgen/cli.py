@@ -138,25 +138,43 @@ def cmd_bench(a: argparse.Namespace, labeler: Labeler) -> int:
                     chosen[decision].append(x)
                 break
     rows: list[dict[str, Any]] = []
-    for x in chosen["false_positive"] + chosen["attack"]:
-        others: dict[str, list[dict[str, Any]]] = {}
-        golds: dict[str, dict[str, Any]] = {}
-        for engine in a.engines:
-            target = x.target.replace("coraza/", f"{engine}/")
-            try:
-                results = labeler.stable(target, x.requests)
-                if not all(r["blocked"] for r in results):
-                    raise Rejected("not blocked")
-                if x.answer["decision"] == "false_positive":
-                    gold, _ = labeler.gold(target, x.requests, results, x.job.template.about)
-                    if gold["exclusions"] != x.answer["exclusions"]:
-                        golds[target] = gold
-                others[target] = results
-            except Rejected as e:
-                dropped[f"{engine}: {e}"] += 1
-        rows.append(bench_case(x, others, golds, a.date))
-        if len(rows) % 20 == 0:
-            print(f"{len(rows)} cases verified", file=sys.stderr, flush=True)
+
+    def check(x: Labeled, engine: str) -> tuple[list[dict[str, Any]], dict[str, Any] | None] | str:
+        """The results on another engine and its own gold when it differs."""
+        target = x.target.replace("coraza/", f"{engine}/")
+        try:
+            results = labeler.stable(target, x.requests)
+            if not all(r["blocked"] for r in results):
+                return "not blocked"
+            if x.answer["decision"] == "attack":
+                return results, None
+            # The answer for Coraza is often valid here too. It also covers the
+            # chained rules for which ModSecurity reports a TX variable.
+            if labeler.validator(target, x.requests, x.answer).get("passed"):
+                return results, None
+            gold, _ = labeler.gold(target, x.requests, results, x.job.template.about)
+        except Rejected as e:
+            return str(e)
+        return results, gold
+
+    # Each engine has its own container, which takes one case at a time.
+    with ThreadPoolExecutor(max(1, len(a.engines))) as engines:
+        for x in chosen["false_positive"] + chosen["attack"]:
+            others: dict[str, list[dict[str, Any]]] = {}
+            golds: dict[str, dict[str, Any]] = {}
+            work = {e: engines.submit(check, x, e) for e in a.engines}
+            for engine, done in work.items():
+                got = done.result()
+                if isinstance(got, str):
+                    dropped[f"{engine}: {got}"] += 1
+                    continue
+                target = x.target.replace("coraza/", f"{engine}/")
+                others[target] = got[0]
+                if got[1]:
+                    golds[target] = got[1]
+            rows.append(bench_case(x, others, golds, a.date))
+            if len(rows) % 20 == 0:
+                print(f"{len(rows)} cases verified", file=sys.stderr, flush=True)
     write_jsonl(a.out, rows)
     print(f"{len(rows)} cases, full tier: {sum('full' in r['tiers'] for r in rows)}")
     print(f"labels: {dict(Counter(r['label']['decision'] for r in rows))}")
