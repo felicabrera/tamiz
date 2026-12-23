@@ -1,0 +1,21 @@
+# 0015. The analyze command and its trust boundaries
+
+- Status: Accepted
+- Date: 2026-12-23
+
+## Context
+
+`tamiz analyze` connects the audit log parsers, a model and the renderer. The text it gives the model was written by whoever sent the request, which includes attackers, and audit logs hold cookies, tokens and personal data.
+
+## Decision
+
+- Events are grouped by host, method, path shape and detections (rule and target), and the model is asked once per cluster. By default only requests over the inbound anomaly threshold count, which also covers DetectionOnly mode.
+- The model input is the TamizBench prompt. Go and Python each build it, and one shared file (`internal/analyze/testdata/prompt.txt`) is checked against both, so a model runs on the text it was trained and measured on. Prompt 0.2.0 cuts long URIs, header values and bodies.
+- The answer is not trusted. It must follow the exclusion schema, name only rules that matched, have a path scope, and match the path, method and host of the event. An answer that fails is reported as rejected, without its SecLang. `--validate` also requires the harness to pass it.
+- Endpoints that are not on the loopback interface are refused unless `--allow-remote` is given.
+- Results are printed and nothing is applied. Control characters from logs and answers are removed from the text output.
+- `--follow` reads one growing log, survives rotation and truncation, and never waits for the model: the queue of new clusters is bounded, and events that find it full are counted and dropped until the cluster appears again.
+
+## Consequences
+
+A prompt injection in a request can still make the model call an attack a false positive. The checks limit the damage to a scoped suggestion for rules that did match, which a person reviews. The configured paranoia level is not in the audit log, so without `--paranoia-level` the highest level among the matched rules is used, which is a lower bound.

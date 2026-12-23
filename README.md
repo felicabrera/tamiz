@@ -2,7 +2,7 @@
 
 Tamiz is an open source small language model and toolkit for WAF tuning. It diagnoses false positives raised by the OWASP Core Rule Set (CRS) and proposes the narrowest exclusion that fixes them, for ModSecurity 2.x, libmodsecurity 3.x and Coraza.
 
-> Status: early development (Phase 1, verification harness). No model has been released yet.
+> Status: early development. The command line tools and the benchmark work; no model has been released yet.
 
 ## Why
 
@@ -76,6 +76,15 @@ Coraza runs in process. The ModSecurity targets (`modsec2/...`, `modsec3/...`) n
 make harness-up
 make test-integration   # integration tests, one package at a time
 ```
+
+Ask a model about the blocked requests of a log. The model runs behind an OpenAI-compatible server on this machine (llama.cpp `llama-server`, mlx-lm, oMLX); log contents are not sent anywhere else unless `--allow-remote` is given:
+
+```sh
+tamiz analyze --endpoint http://127.0.0.1:8080/v1 /var/log/modsec_audit.log
+tamiz analyze --follow --json /var/log/modsec_audit.log   # watch the log, JSON lines
+```
+
+Similar requests are grouped, so the model is asked once per group. Each answer is checked against the event before it is shown (see [ADR 0015](docs/adr/0015-analyze-command.md)), and `--validate` also runs it through the harness.
 
 Rendered exclusions are suggestions. Tamiz never writes to a WAF configuration; review the output before adding it to a WAF in blocking mode.
 
