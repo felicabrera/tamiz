@@ -2,7 +2,8 @@
 
 The prompt is versioned with the benchmark: changing the wording, the event
 fields shown or their order changes PROMPT_VERSION, and scores from different
-prompt versions are not comparable.
+prompt versions are not comparable. internal/analyze/prompt.go builds the same
+text for the CLI; internal/analyze/testdata/prompt.txt is checked against both.
 """
 
 from __future__ import annotations
@@ -12,7 +13,12 @@ from typing import Any, cast
 
 from tamizbench.cluster import is_detection, items
 
-PROMPT_VERSION = "tamizbench-prompt/0.1.0"
+PROMPT_VERSION = "tamizbench-prompt/0.2.0"
+
+# Limits of the prompt, in characters. Longer texts are cut and say so.
+MAX_VALUE = 300
+MAX_FIELD = 1000
+MAX_BODY = 4000
 
 SYSTEM = "\n".join(
     [
@@ -46,12 +52,18 @@ def system_prompt(exclusion_schema: dict[str, Any]) -> str:
     return SYSTEM + json.dumps(exclusion_schema, separators=(",", ":"))
 
 
+def _clip(text: str, limit: int) -> str:
+    if len(text) <= limit:
+        return text
+    return f"{text[:limit]}[... {len(text) - limit} more characters]"
+
+
 def _http(req: dict[str, Any]) -> str:
-    lines = [f"{req['method']} {req['uri']} {req.get('protocol') or 'HTTP/1.1'}"]
-    lines += [f"{h['name']}: {h['value']}" for h in items(req.get("headers"))]
+    lines = [f"{req['method']} {_clip(req['uri'], MAX_FIELD)} {req.get('protocol') or 'HTTP/1.1'}"]
+    lines += [f"{h['name']}: {_clip(h['value'], MAX_FIELD)}" for h in items(req.get("headers"))]
     body = str(req.get("body") or "")
     if body:
-        lines += ["", body]
+        lines += ["", _clip(body, MAX_BODY)]
     return "\n".join(lines)
 
 
@@ -65,7 +77,7 @@ def _match(m: dict[str, Any]) -> str:
     if m.get("target"):
         parts.append(f"target {m['target']}")
     if value:
-        parts.append(f"value {json.dumps(str(value)[:300])}")
+        parts.append(f"value {json.dumps(str(value)[:MAX_VALUE])}")
     return " ".join(parts)
 
 
