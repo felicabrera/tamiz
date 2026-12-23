@@ -109,4 +109,7 @@ if __name__ == "__main__":
     from mlx_lm.lora import main
 
     install()
+    # mlx-lm compiles the training step again for every new sequence length,
+    # which takes about a minute with a graph of this size.
+    mx.disable_compile()
     main()
