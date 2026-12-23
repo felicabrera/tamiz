@@ -68,6 +68,18 @@ func TestAnalyzeChecksTheAnswer(t *testing.T) {
 		{"no path", answer("942100", "", "app.example"), StatusRejected, "no path scope"},
 		{"other path", answer("942100", `"path":{"match":"exact","value":"/admin"},`, "app.example"), StatusRejected, "path scope"},
 		{"other host", answer("942100", good, "other.example"), StatusRejected, "host scope"},
+		{"any path", answer("942100", `"path":{"match":"prefix","value":"/"},`, "app.example"), StatusRejected, "too broad"},
+		{"any path, regex", answer("942100", `"path":{"match":"regex","value":".*"},`, "app.example"), StatusRejected, "not anchored"},
+		{"open segment", answer("942100", `"path":{"match":"regex","value":"^/api/[^/]+/[0-9]+$"},`, "app.example"), StatusRejected, "is open"},
+		{"alternation", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[0-9]+|/x/y/z$"},`, "app.example"), StatusRejected, "not anchored"},
+		{"identifier segment", answer("942100", `"path":{"match":"regex","value":"^/api/notes/[^/]+$"},`, "app.example"), StatusSuggested, ""},
+		{"short prefix", answer("942100", `"path":{"match":"prefix","value":"/api/"},`, "app.example"), StatusRejected, "too broad"},
+		{"prefix", answer("942100", `"path":{"match":"prefix","value":"/api/notes/"},`, "app.example"), StatusSuggested, ""},
+		{"whole collection", strings.Replace(answer("942100", good, "app.example"), `,"key":"json.text"`, "", 1), StatusRejected, "that target"},
+		{"open key", strings.Replace(answer("942100", good, "app.example"), `"key":"json.text"`, `"key":"^.*$","key_match":"regex"`, 1), StatusRejected, "that target"},
+		{"other target", strings.Replace(answer("942100", good, "app.example"), "json.text", "json.other", 1), StatusRejected, "that target"},
+		{"whole rule with a target", strings.Replace(answer("942100", good, "app.example"), `"remove_target","target":{"collection":"ARGS","key":"json.text"}`, `"remove_rule"`, 1), StatusRejected, "can be excluded instead"},
+		{"whole method rule", strings.Replace(answer("911100", good, "app.example"), `"remove_target","target":{"collection":"ARGS","key":"json.text"}`, `"remove_rule"`, 1), StatusSuggested, ""},
 		{"not JSON", "I think it is fine", StatusRejected, "no JSON"},
 		{"not the schema", `{"decision":"false_positive"}`, StatusRejected, "invalid answer"},
 		{"attack", `{"schema_version":"0.1.0","decision":"attack","rationale":"r","exclusions":[]}`, StatusNoExclusion, ""},
@@ -85,6 +97,24 @@ func TestAnalyzeChecksTheAnswer(t *testing.T) {
 				t.Errorf("target = %s", s.Target)
 			}
 		})
+	}
+}
+
+func TestTargetsThatTheLogDoesNotName(t *testing.T) {
+	e := testEvent(t)
+	path := `"path":{"match":"exact","value":"/api/notes/42"},`
+	for i := range e.Matches {
+		if e.Matches[i].RuleID == 942100 {
+			e.Matches[i].Target = "TX:1"
+		}
+	}
+	a := &Analyzer{Model: fakeModel(func(string) (string, error) { return answer("942100", path, "app.example"), nil })}
+	if s := a.Analyze(t.Context(), NewCluster(e)); s.Status != StatusSuggested || len(s.Unverified) != 1 {
+		t.Errorf("only a TX variable: %s, %v, %s", s.Status, s.Unverified, s.Reason)
+	}
+	e.Matches = append(e.Matches, auditlog.Match{RuleID: 942100, Target: "ARGS:other"})
+	if s := a.Analyze(t.Context(), NewCluster(e)); s.Status != StatusRejected {
+		t.Errorf("a named target that differs: %s", s.Status)
 	}
 }
 
@@ -142,6 +172,16 @@ func TestClient(t *testing.T) {
 	reply = `{"choices":[{"message":{"content":"{"},"finish_reason":"length"}]}`
 	if _, err := c.Chat(t.Context(), "s", "u"); err == nil {
 		t.Error("a cut answer was accepted")
+	}
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("the prompt followed a redirect")
+	}))
+	defer other.Close()
+	redirect := httptest.NewServer(http.RedirectHandler(other.URL, http.StatusTemporaryRedirect))
+	defer redirect.Close()
+	r := &Client{URL: redirect.URL, Model: "m", MaxTokens: 9, HTTP: NewHTTPClient(5 * time.Second)}
+	if _, err := r.Chat(t.Context(), "s", "u"); err == nil {
+		t.Error("a redirect was accepted")
 	}
 	code = http.StatusInternalServerError
 	if _, err := c.Chat(t.Context(), "s", "u"); err == nil {

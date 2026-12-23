@@ -23,7 +23,7 @@ type TailReader struct {
 
 // NewTailReader opens a file. With fromEnd, existing content is skipped.
 func NewTailReader(ctx context.Context, name string, fromEnd bool, poll time.Duration) (*TailReader, error) {
-	f, err := os.Open(name) //nolint:gosec // the operator names the log to read
+	f, err := os.Open(name)
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +79,7 @@ func (t *TailReader) reopen() bool {
 		t.pos = 0
 		return true
 	}
-	f, err := os.Open(t.name) //nolint:gosec // the operator names the log to read
+	f, err := os.Open(t.name)
 	if err != nil {
 		return false
 	}

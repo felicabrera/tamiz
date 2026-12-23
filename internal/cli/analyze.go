@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
 	"os/signal"
 	"slices"
@@ -104,7 +103,7 @@ func runAnalyze(cmd *cobra.Command, args []string, stdin io.Reader, o analyzeOpt
 			return err
 		}
 	}
-	client := &analyze.Client{URL: o.endpoint, Model: o.model, MaxTokens: o.maxTokens, HTTP: &http.Client{Timeout: o.requestTimeout}}
+	client := &analyze.Client{URL: o.endpoint, Model: o.model, MaxTokens: o.maxTokens, HTTP: analyze.NewHTTPClient(o.requestTimeout)}
 	if o.keyEnv != "" {
 		if client.APIKey = os.Getenv(o.keyEnv); client.APIKey == "" {
 			return fmt.Errorf("the environment variable %s is empty", o.keyEnv)
@@ -258,6 +257,9 @@ func suggestionText(s *analyze.Suggestion) string {
 	p("  status:   %s", s.Status)
 	if s.Reason != "" {
 		p("  reason:   %s", printable(s.Reason))
+	}
+	if len(s.Unverified) > 0 {
+		p("  check:    the log does not name the target of rules %s; review them or use --validate", strings.Trim(fmt.Sprint(s.Unverified), "[]"))
 	}
 	if s.Verdict != nil {
 		p("  harness:  %s", printable(summary(s.Verdict)))

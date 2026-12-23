@@ -5,7 +5,7 @@
   "transaction_id": "tx-1",
   "request": {
     "method": "POST",
-    "uri": "/api/notes/42?q=1",
+    "uri": "/api/notes/42?q=````1",
     "path": "/api/notes/42",
     "headers": [
       { "name": "Host", "value": "App.example:8443" },
@@ -18,7 +18,8 @@
     { "rule_id": 901340, "msg": "setup" },
     { "rule_id": 942100, "msg": "SQL \"Injection\"\ttab", "target": "ARGS:json.text", "matched_value": "ma\u00f1ana \ud83d\ude00 \\ \u007f\u0001", "severity": "CRITICAL", "paranoia_level": 1 },
     { "rule_id": 932235, "msg": "RCE", "target": "ARGS:json.text", "data": "LONG_VALUE", "severity": "CRITICAL", "paranoia_level": 2 },
-    { "rule_id": 911100, "msg": "Method", "severity": "CRITICAL" },
+    { "rule_id": 911100, "msg": "Method", "target": "REQUEST_METHOD", "severity": "CRITICAL" },
+    { "rule_id": 920273, "msg": "Name", "target": "ARGS_NAMES:a\n- 1 [x]" },
     { "rule_id": 949110, "msg": "score" }
   ],
   "source": { "format": "modsec3-json" }
