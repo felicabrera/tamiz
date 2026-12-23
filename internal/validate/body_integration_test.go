@@ -65,3 +65,33 @@ func TestValidateXMLRemoveRuleFails(t *testing.T) {
 		}
 	}
 }
+
+// Several fields that trip the same rules: only one is reported per request,
+// so the probes must not be hidden by the others. The order in which Coraza
+// reads the arguments changes between requests, hence the repetition.
+func TestValidateRepeatedRule(t *testing.T) {
+	ix := setup(t, "4.25.2")
+	req := withBody("application/json", `{"a":"https://a.example/1","b":"https://b.example/2","c":"https://c.example/3","d":"https://d.example/4"}`)
+	c, err := engine.NewCoraza(engine.CorazaOptions{HarnessDir: harnessDir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := &ir.Document{SchemaVersion: ir.SchemaVersion, Decision: ir.FalsePositive, Rationale: "r"}
+	for _, k := range []string{"a", "b", "c", "d"} {
+		doc.Exclusions = append(doc.Exclusions, ir.Exclusion{
+			RuleIDs: []int{931130}, Action: ir.RemoveTarget, Justification: "j",
+			Target: &ir.Target{Collection: "ARGS", Key: "json." + k, KeyMatch: ir.MatchExact},
+			Scope:  ir.Scope{Path: &ir.PathScope{Match: ir.MatchExact, Value: "/api/x"}, Methods: []string{"POST"}},
+		})
+	}
+	for i := range 5 {
+		r := Runner{Engine: c, Index: ix, IDBase: 10000}
+		got, err := r.Validate(context.Background(), Case{ID: "repeated", Target: target.Target{Engine: c.Kind(), CRSVersion: "4.25.2", Paranoia: 2}, Document: doc, Requests: []engine.Request{req}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !got.Passed {
+			t.Fatalf("run %d: %s cleared %+v security %+v", i, got.Error, got.Steps.FalsePositiveCleared, got.Steps.Security)
+		}
+	}
+}

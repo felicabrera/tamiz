@@ -9,7 +9,7 @@ import (
 // HarnessVersion is the version of the validation procedure. It changes when
 // steps, criteria or the probe corpus change, so verdicts from different
 // procedures are never compared silently.
-const HarnessVersion = "0.1.0"
+const HarnessVersion = "0.2.0"
 
 // VerdictSchemaVersion is the schema_version of verdict documents.
 const VerdictSchemaVersion = "0.1.0"

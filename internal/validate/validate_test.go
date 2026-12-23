@@ -1,6 +1,7 @@
 package validate
 
 import (
+	"context"
 	"math"
 	"testing"
 
@@ -82,6 +83,15 @@ func TestSiblingOf(t *testing.T) {
 	}
 }
 
+func mustProbes(t *testing.T, r *Runner, p *pending, base []*engine.Result) []probe {
+	t.Helper()
+	out, err := r.probes(context.Background(), p, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
 func TestProbesCoverScopes(t *testing.T) {
 	req := engine.Request{Method: "POST", URI: "/api/comments",
 		Headers: []auditlog.Header{{Name: "Content-Type", Value: "application/x-www-form-urlencoded"}}, Body: "comment=hi"}
@@ -91,7 +101,7 @@ func TestProbesCoverScopes(t *testing.T) {
 	r := &Runner{Corpus: Corpus{"attack-sqli": {"1 or 1=1"}, "attack-xss": {"<x>"}, "attack-rce": {";id"}}}
 	p := &pending{c: Case{Document: &ir.Document{Exclusions: []ir.Exclusion{e}}, Requests: []engine.Request{req}}}
 	got := map[string]int{}
-	for _, pr := range r.probes(p, []*engine.Result{{}}) {
+	for _, pr := range mustProbes(t, r, p, []*engine.Result{{}}) {
 		got[pr.kind]++
 	}
 	for _, k := range []string{"in_scope", "sibling", "other_collection", "other_path", "other_method"} {
@@ -111,7 +121,7 @@ func TestProbesForMethodExclusion(t *testing.T) {
 	r := &Runner{Corpus: Corpus{}}
 	p := &pending{c: Case{Document: &ir.Document{Exclusions: []ir.Exclusion{e}}, Requests: []engine.Request{req}}}
 	got := map[string]string{}
-	for _, pr := range r.probes(p, []*engine.Result{base}) {
+	for _, pr := range mustProbes(t, r, p, []*engine.Result{base}) {
 		got[pr.kind] = pr.request.Method + " " + pr.request.URI
 		if pr.loc.Collection != "REQUEST_METHOD" {
 			t.Errorf("%s probe location %v", pr.kind, pr.loc)
@@ -121,7 +131,7 @@ func TestProbesForMethodExclusion(t *testing.T) {
 		t.Errorf("probes %v", got)
 	}
 	tx := &engine.Result{Event: &auditlog.Event{Matches: []auditlog.Match{{RuleID: 911100, Target: "TX:request_method"}}}}
-	if n := len(r.probes(p, []*engine.Result{tx})); n != 2 {
+	if n := len(mustProbes(t, r, p, []*engine.Result{tx})); n != 2 {
 		t.Errorf("CRS 4.31 reports 911100 on TX:request_method, got %d probes", n)
 	}
 	if got := detectionsAt(tx, Location{Collection: "REQUEST_METHOD"}); len(got) != 1 {
@@ -129,7 +139,7 @@ func TestProbesForMethodExclusion(t *testing.T) {
 	}
 	global := ir.Exclusion{RuleIDs: []int{911100}, Action: ir.RemoveRule}
 	p.c.Document.Exclusions = []ir.Exclusion{global}
-	if n := len(r.probes(p, []*engine.Result{base})); n != 0 {
+	if n := len(mustProbes(t, r, p, []*engine.Result{base})); n != 0 {
 		t.Errorf("a global method exclusion has nothing out of scope, got %d probes", n)
 	}
 }

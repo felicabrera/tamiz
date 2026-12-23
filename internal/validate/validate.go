@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -266,7 +267,10 @@ type probe struct {
 
 func (r *Runner) stepSecurity(ctx context.Context, p *pending, base []*engine.Result) *Step {
 	t0 := time.Now()
-	probes := r.probes(p, base)
+	probes, err := r.probes(ctx, p, base)
+	if err != nil {
+		return &Step{Status: StatusError, Detail: err.Error()}
+	}
 	st := &Step{Status: StatusPass, Metrics: map[string]float64{}}
 	if len(probes) == 0 {
 		st.Status = StatusSkipped
@@ -382,7 +386,7 @@ func normalLocation(l Location) Location {
 // probes builds attack requests from each false positive request: in scope
 // (the excluded location), a sibling parameter, another path and another
 // method, for the attack families of the excluded rules.
-func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
+func (r *Runner) probes(ctx context.Context, p *pending, base []*engine.Result) ([]probe, error) {
 	var out []probe
 	seen := map[string]bool{}
 	add := func(pr probe) {
@@ -396,7 +400,10 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 		if ri >= len(base) {
 			break
 		}
-		req := neutralize(orig, base[ri]) //nolint:gosec // ri < len(base) is checked above
+		req, err := r.neutralizeAll(ctx, orig, base[ri]) //nolint:gosec // ri < len(base) is checked above
+		if err != nil {
+			return nil, err
+		}
 		for _, e := range p.c.Document.Exclusions {
 			if methodMatched(e, base[ri]) { //nolint:gosec // ri < len(base) is checked above
 				// Method enforcement (911100) has no value to inject: the
@@ -443,11 +450,33 @@ func (r *Runner) probes(p *pending, base []*engine.Result) []probe {
 			}
 		}
 	}
-	return out
+	return out, nil
 }
 
 // neutralValue replaces matched values in probe requests.
 const neutralValue = "tamiz"
+
+// maxNeutralizeRounds bounds the replays of neutralizeAll.
+const maxNeutralizeRounds = 12
+
+// neutralizeAll repeats neutralize until the baseline reports no other value
+// it can replace. Coraza reports a rule on one argument per transaction, and
+// not always the same one, so a second argument that trips the same rule only
+// shows once the first is neutral.
+func (r *Runner) neutralizeAll(ctx context.Context, req engine.Request, base *engine.Result) (engine.Request, error) {
+	for range maxNeutralizeRounds {
+		next := neutralize(req, base)
+		if r.Engine == nil || reflect.DeepEqual(next, req) {
+			return next, nil
+		}
+		req = next
+		var err error
+		if base, err = r.Engine.Send(ctx, BaselineSlot, req); err != nil {
+			return req, err
+		}
+	}
+	return req, nil
+}
 
 // neutralize replaces every value that a detection rule matched on the
 // baseline with a neutral value. A CRS rule reports one match per
