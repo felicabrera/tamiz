@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.5.0](https://github.com/felicabrera/tamiz/compare/v0.4.0...v0.5.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **tamizgen:** widen the attacks and give validation its own
+
+### Features
+
+* **analyze:** correct the rule lists of an answer with the log ([4f44969](https://github.com/felicabrera/tamiz/commit/4f44969437c1d509aee45cf44ecf9b840c30b10a))
+* **cli:** add tamiz model list and pull ([10bd729](https://github.com/felicabrera/tamiz/commit/10bd7299f88f357e7228948d0ee6b9a4ba777be3))
+* **tamizgen:** widen the attacks and give validation its own ([113aa13](https://github.com/felicabrera/tamiz/commit/113aa13392b6125d69c03b166b5ff303313b478b))
+* **tamiztrain:** measure the decisions of a checkpoint ([f6ef49d](https://github.com/felicabrera/tamiz/commit/f6ef49d08e2aa8081a821f435c87d975c0bb0a74))
+* **tamiztrain:** train Qwen3.5 with a chunkwise linear attention ([b35f1ec](https://github.com/felicabrera/tamiz/commit/b35f1ecb86672d7d4fb088f87964998ae2db3388))
+
+
+### Bug Fixes
+
+* send model servers a schema their grammars can follow ([a9e11c0](https://github.com/felicabrera/tamiz/commit/a9e11c01ff8137044b50536e80c988aadaabb598))
+
 ## [0.4.0](https://github.com/felicabrera/tamiz/compare/v0.3.0...v0.4.0) (2026-12-23)
 
 
