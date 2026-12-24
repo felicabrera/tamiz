@@ -4,11 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -320,5 +322,59 @@ func TestTailReaderFollowsRotation(t *testing.T) {
 	cancel()
 	if _, err := r.Read(make([]byte, 1)); !errors.Is(err, io.EOF) {
 		t.Errorf("after cancel: %v", err)
+	}
+}
+
+func TestAlign(t *testing.T) {
+	path := &ir.PathScope{Match: ir.MatchExact, Value: "/a"}
+	on := func(key string, ids ...int) ir.Exclusion {
+		return ir.Exclusion{RuleIDs: ids, Action: ir.RemoveTarget, Target: &ir.Target{Collection: "ARGS", Key: key}, Scope: ir.Scope{Path: path}}
+	}
+	var matches []auditlog.Match
+	add := func(target string, ids ...int) {
+		for _, id := range ids {
+			matches = append(matches, auditlog.Match{RuleID: id, Target: target})
+		}
+	}
+	add("ARGS:a", 942100, 942110, 942120)
+	add("ARGS:b", 941100)
+	add("TX:1", 942130)
+	add("ARGS:long", 930100, 930110, 930120, 930130, 931100, 931110, 931120, 931130, 932100)
+	c := NewCluster(&auditlog.Event{Matches: matches})
+	rules := func(d *ir.Document) (out []string) {
+		for _, e := range d.Exclusions {
+			key := ""
+			if e.Target != nil {
+				key = e.Target.Key
+			}
+			out = append(out, fmt.Sprint(key, e.RuleIDs))
+		}
+		return out
+	}
+	whole := ir.Exclusion{RuleIDs: []int{911100}, Action: ir.RemoveRule, Scope: ir.Scope{Path: path}}
+	for _, tc := range []struct {
+		name    string
+		in      []ir.Exclusion
+		want    []string
+		changed bool
+	}{
+		{"right already", []ir.Exclusion{on("a", 942110, 942100, 942120)}, []string{"a[942110 942100 942120]"}, false},
+		{"missing and misplaced rules", []ir.Exclusion{on("a", 942100, 941100), on("b", 941100, 942110)}, []string{"a[942100 942110 942120]", "b[941100]"}, true},
+		{"another field is never added", []ir.Exclusion{on("a", 942100)}, []string{"a[942100 942110 942120]"}, true},
+		{"split over two exclusions", []ir.Exclusion{on("a", 942100), on("a", 942110, 942120)}, []string{"a[942100]", "a[942110 942120]"}, false},
+		{"rule without a target in the log", []ir.Exclusion{on("a", 942100, 942130)}, []string{"a[942100 942110 942120 942130]"}, true},
+		{"rule that did not match stays", []ir.Exclusion{on("a", 942100, 999999)}, []string{"a[942100 942110 942120 999999]"}, true},
+		{"no right rule", []ir.Exclusion{on("a", 941100)}, []string{"a[941100]"}, false},
+		{"unknown field", []ir.Exclusion{on("zz", 942100)}, []string{"zz[942100]"}, false},
+		{"more than eight rules", []ir.Exclusion{whole, on("long", 930100)}, []string{"[911100]", "long[930100 930110 930120 930130 931100 931110 931120 931130]", "long[932100]"}, true},
+	} {
+		d := &ir.Document{Exclusions: tc.in}
+		if got := Align(d, c); got != tc.changed || !slices.Equal(rules(d), tc.want) {
+			t.Errorf("%s: changed %v, got %v; want %v, %v", tc.name, got, rules(d), tc.changed, tc.want)
+		}
+	}
+	got := Uncovered(&ir.Document{Exclusions: []ir.Exclusion{on("a", 942100, 942110, 942120)}}, c)
+	if want := []string{"ARGS:b", "ARGS:long"}; !slices.Equal(got, want) {
+		t.Errorf("Uncovered = %v, want %v", got, want)
 	}
 }

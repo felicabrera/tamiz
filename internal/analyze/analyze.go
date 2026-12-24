@@ -40,6 +40,10 @@ type Suggestion struct {
 	// Unverified lists rules whose log entry does not name the target, so the
 	// exclusion could not be compared with it.
 	Unverified []int `json:"unverified_rules,omitempty"`
+	// Aligned says that the rule lists were corrected with the log (Align).
+	Aligned bool `json:"aligned,omitempty"`
+	// Uncovered lists targets that matched and are not excluded.
+	Uncovered []string `json:"uncovered_targets,omitempty"`
 }
 
 // Chatter is the model.
@@ -123,11 +127,12 @@ func (a *Analyzer) Analyze(ctx context.Context, c *Cluster) *Suggestion {
 		s.Status = StatusNoExclusion
 		return s
 	}
+	s.Aligned = Align(doc, c)
 	if err := Check(doc, c); err != nil {
 		s.Reason = err.Error()
 		return s
 	}
-	s.Unverified = Unverified(doc, c)
+	s.Unverified, s.Uncovered = Unverified(doc, c), Uncovered(doc, c)
 	out, err := render.Render(doc, render.Options{Engine: tg.Engine, IDBase: a.IDBase, Comments: true})
 	if err != nil {
 		s.Reason = err.Error()

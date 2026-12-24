@@ -258,6 +258,12 @@ func suggestionText(s *analyze.Suggestion) string {
 	if s.Reason != "" {
 		p("  reason:   %s", printable(s.Reason))
 	}
+	if s.Aligned {
+		p("  note:     the rule lists were corrected with the log")
+	}
+	if len(s.Uncovered) > 0 {
+		p("  check:    still matched and not excluded: %s", printable(strings.Join(s.Uncovered, ", ")))
+	}
 	if len(s.Unverified) > 0 {
 		p("  check:    the log does not name the target of rules %s; review them or use --validate", strings.Trim(fmt.Sprint(s.Unverified), "[]"))
 	}
