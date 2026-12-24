@@ -155,7 +155,8 @@ def extract_json(content: str) -> Any:
 class Runner:
     endpoint: Endpoint
     replayer: Replayer
-    exclusion_schema: dict[str, Any]
+    exclusion_schema: dict[str, Any]  # shown in the prompt
+    decoding_schema: dict[str, Any]  # sent as the response format (ADR 0011)
     engine_versions: dict[str, str]
 
     def run(self, cases: list[dict[str, Any]], tier: str) -> Iterator[dict[str, Any]]:
@@ -182,7 +183,7 @@ class Runner:
                     continue
                 engine = target.split("/")[0]
                 user = case_prompt([r["event"] for r in res], target, self.engine_versions[engine])
-                yield rec | self.endpoint.chat(system, user, self.exclusion_schema)
+                yield rec | self.endpoint.chat(system, user, self.decoding_schema)
 
 
 def run_header(
@@ -205,6 +206,7 @@ def run_header(
         "temperature": 0,
         "max_tokens": endpoint.max_tokens,
         "response_format": endpoint.response_format,
+        "response_schema": "decoding/exclusion.json",
         "hardware": hardware(),
         "harness": {
             "tamiz": tamiz_version(tamiz),

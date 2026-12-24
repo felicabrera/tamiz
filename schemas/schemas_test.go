@@ -1,13 +1,18 @@
 package schemas
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"os"
+	"reflect"
 	"sort"
+	"strings"
 	"testing"
+
+	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
 var update = flag.Bool("update", false, "rewrite schemas.lock after bumping schema versions")
@@ -73,6 +78,26 @@ func TestValidateRejectsUnknownSchema(t *testing.T) {
 }
 
 func TestExclusionSchemaExamples(t *testing.T) {
+	c := jsonschema.NewCompiler()
+	raw, err := jsonschema.UnmarshalJSON(bytes.NewReader(ExclusionDecoding))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.AddResource("decoding.json", raw); err != nil {
+		t.Fatal(err)
+	}
+	decoding, err := c.Compile("decoding.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The decoding schema must accept and reject the same documents.
+	validateDecoding := func(doc string) error {
+		v, err := jsonschema.UnmarshalJSON(strings.NewReader(doc))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return decoding.Validate(v)
+	}
 	valid := []string{
 		`{"schema_version":"0.1.0","decision":"attack","rationale":"union select in a search box","exclusions":[]}`,
 		`{"schema_version":"0.1.0","decision":"false_positive","rationale":"free text","exclusions":[
@@ -84,6 +109,9 @@ func TestExclusionSchemaExamples(t *testing.T) {
 	for i, doc := range valid {
 		if err := Validate(Exclusion, []byte(doc)); err != nil {
 			t.Errorf("valid[%d]: %v", i, err)
+		}
+		if err := validateDecoding(doc); err != nil {
+			t.Errorf("valid[%d], decoding schema: %v", i, err)
 		}
 	}
 	invalid := map[string]string{
@@ -102,6 +130,47 @@ func TestExclusionSchemaExamples(t *testing.T) {
 	for name, doc := range invalid {
 		if err := Validate(Exclusion, []byte(doc)); err == nil {
 			t.Errorf("%s: expected a validation error", name)
+		}
+		if err := validateDecoding(doc); err == nil {
+			t.Errorf("%s: expected a validation error from the decoding schema", name)
+		}
+	}
+}
+
+// TestDecodingSchemaIsDerived keeps the parts both schemas share the same.
+func TestDecodingSchemaIsDerived(t *testing.T) {
+	raw, err := Raw(Exclusion)
+	if err != nil {
+		t.Fatal(err)
+	}
+	type doc struct {
+		Properties map[string]any            `json:"properties"`
+		Defs       map[string]map[string]any `json:"$defs"`
+	}
+	var full, dec doc
+	if err := json.Unmarshal(raw, &full); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(ExclusionDecoding, &dec); err != nil {
+		t.Fatal(err)
+	}
+	same := func(name string, a, b any) {
+		if !reflect.DeepEqual(a, b) {
+			t.Errorf("%s differs: update schemas/decoding/exclusion.json", name)
+		}
+	}
+	for _, d := range []string{"target", "scope"} {
+		same(d, full.Defs[d], dec.Defs[d])
+	}
+	props := func(d doc, name string) map[string]any { return d.Defs[name]["properties"].(map[string]any) }
+	for _, variant := range []string{"remove_target", "remove_rule"} {
+		for _, k := range []string{"rule_ids", "scope", "justification"} {
+			same(variant+"."+k, props(full, "exclusion")[k], props(dec, variant)[k])
+		}
+	}
+	for _, variant := range []string{"tuning", "refusal"} {
+		for _, k := range []string{"schema_version", "rationale"} {
+			same(variant+"."+k, full.Properties[k], props(dec, variant)[k])
 		}
 	}
 }

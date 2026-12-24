@@ -15,6 +15,14 @@ import (
 //go:embed *.schema.json
 var files embed.FS
 
+// ExclusionDecoding is the exclusion schema in the form sent to model servers
+// as a response format. It accepts the same documents as Exclusion; only the
+// conditions are written as alternatives, because servers that build a grammar
+// ignore if/then and write required keys before optional ones (ADR 0011).
+//
+//go:embed decoding/exclusion.json
+var ExclusionDecoding []byte
+
 // Names of the embedded schemas.
 const (
 	Exclusion = "exclusion.schema.json"

@@ -218,6 +218,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         endpoint=endpoint,
         replayer=Replayer(tamiz=a.tamiz, harness=a.harness),
         exclusion_schema=schema,
+        decoding_schema=json.loads((a.schemas / "decoding" / "exclusion.json").read_text()),
         engine_versions=run.engine_versions(a.harness),
     )
     meta = {

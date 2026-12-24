@@ -59,10 +59,6 @@ type message struct {
 
 // Chat sends one system and one user message and returns the answer text.
 func (c *Client) Chat(ctx context.Context, system, user string) (string, error) {
-	schema, err := schemas.Raw(schemas.Exclusion)
-	if err != nil {
-		return "", err
-	}
 	body, err := json.Marshal(map[string]any{
 		"model":       c.Model,
 		"messages":    []message{{"system", system}, {"user", user}},
@@ -70,7 +66,7 @@ func (c *Client) Chat(ctx context.Context, system, user string) (string, error) 
 		"max_tokens":  c.MaxTokens,
 		"response_format": map[string]any{
 			"type":        "json_schema",
-			"json_schema": map[string]any{"name": "tamiz_exclusion", "schema": json.RawMessage(schema)},
+			"json_schema": map[string]any{"name": "tamiz_exclusion", "schema": json.RawMessage(schemas.ExclusionDecoding)},
 		},
 	})
 	if err != nil {

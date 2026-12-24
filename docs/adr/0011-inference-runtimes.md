@@ -17,6 +17,12 @@ Local measurements on the development machine (M5 Pro, 48 GB) with a 35B MoE mod
 
 Users can choose the runtime that fits their hardware. Benchmark tables are longer, but comparable.
 
-## Addendum, 2026-12-23: key order
+## Addendum, 2026-12-24: a schema for decoding
 
-llama.cpp builds its grammar with the keys of an object in the order of `properties` in the schema. A model trained on another order cannot write the key it expects next, and skips it when it is optional: an early checkpoint left `target` out of 28 of 32 answers for this reason, although most of its decisions were right. `tamiztrain` therefore writes every training answer in the order of the schema. Changing the order of `properties` in `schemas/exclusion.schema.json` changes what a trained model must emit, so it needs a schema version bump and new training data.
+llama.cpp builds its grammar with the required keys of an object first and the optional ones after them, each group in the order of `properties`, and it ignores `if`/`then`. In the exclusion schema `target` is required only for `remove_target`, so the grammar allowed it only at the end of the object, while models are trained to write it after `action`. A trained Granite 4.1 3B left it out of every `remove_target` answer: 126 of 200 answers on TamizBench were invalid.
+
+- `schemas/decoding/exclusion.json` accepts the same documents as `schemas/exclusion.schema.json`, with the conditions written as alternatives in which every key is required. The CLI and TamizBench send it as the response format. Tests check that both schemas agree.
+- The prompt still shows `schemas/exclusion.schema.json`, and answers are still validated against it, so prompt and scores do not change version. TamizBench runs record the response schema; older runs without that field used the exclusion schema directly.
+- `tamiztrain` writes every training answer in the order of `properties`, which is the order this schema produces. Changing that order changes what a trained model must emit, so it needs a schema version bump and new training data.
+
+This replaces an earlier addendum that explained the missing `target` by the order of the training answers alone.
