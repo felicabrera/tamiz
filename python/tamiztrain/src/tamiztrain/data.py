@@ -100,7 +100,7 @@ def main() -> int:
     p.add_argument("--schemas", type=Path, default=Path("schemas"))
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--max-tokens", type=int, default=4096)
-    p.add_argument("--attack-share", type=float, default=0.4)
+    p.add_argument("--attack-share", type=float, default=0.5)
     p.add_argument("--seed", type=int, default=0)
     a = p.parse_args()
     if not 0 <= a.attack_share < 1:

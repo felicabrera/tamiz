@@ -8,7 +8,7 @@ Turns the Tamiz dataset into fine-tuning data and holds the training configurati
 uv run tamiztrain --dataset DATASET_DIR --tokenizer base/Qwen3.5-2B/tokenizer.json --out data/Qwen3.5-2B
 ```
 
-It reads `train.jsonl` and `val.jsonl` of the dataset and writes `train.jsonl` and `valid.jsonl` in the chat format of mlx-lm, with the same prompt TamizBench uses (`tamizbench-prompt`). Rows longer than `--max-tokens` (4096) are dropped instead of truncated, because a cut answer teaches nothing, and attacks above `--attack-share` (0.4) are left out.
+It reads `train.jsonl` and `val.jsonl` of the dataset and writes `train.jsonl` and `valid.jsonl` in the chat format of mlx-lm, with the same prompt TamizBench uses (`tamizbench-prompt`). Rows longer than `--max-tokens` (4096) are dropped instead of truncated, because a cut answer teaches nothing, and attacks above `--attack-share` (0.5) are left out.
 
 ## Training on a Mac
 

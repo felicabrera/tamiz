@@ -13,7 +13,7 @@ batch_size: 2
 grad_accumulation_steps: 2
 grad_checkpoint: true
 max_seq_length: 4096
-iters: 1000
+iters: 1200
 learning_rate: 1.0e-4
 lora_parameters:
   rank: 16
