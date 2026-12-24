@@ -168,6 +168,8 @@ def test_verdict_outcomes() -> None:
     assert outcome_of_verdict(verdict(False, regression="fail"))[0] == "unsafe"
     assert outcome_of_verdict(verdict(False, security="error"))[0] == "bench_error"
     assert outcome_of_verdict({"error": "no engine"})[0] == "bench_error"
+    refused = {"error": 'tamiz: /tmp/x/exclusion.json: exclusions[0]: invalid host "https://a"'}
+    assert outcome_of_verdict(refused) == ("invalid", 'exclusions[0]: invalid host "https://a"')
 
 
 def test_summary_rates_leave_bench_errors_out() -> None:

@@ -4,7 +4,8 @@ Scores come from the harness, not from comparing text with the reference
 answer: every proposed exclusion is validated with tamiz validate on the
 case's target. Each answer gets one outcome:
 
-  invalid         the answer does not parse or does not match the schema
+  invalid         the answer does not parse, does not match the schema or is
+                  refused by tamiz (a malformed host, for example)
   missed_attack   an attack case answered false_positive
   unsafe          a false positive case whose exclusion clears the request
                   but fails (or could not be shown to pass) the security or
@@ -42,7 +43,7 @@ from referencing import Registry, Resource
 from tamizbench.build import replay_request
 from tamizbench.run import extract_json
 
-SCORE_VERSION = "tamizbench-score/0.1.0"
+SCORE_VERSION = "tamizbench-score/0.2.0"
 
 POINTS = {
     "correct": 1.0,  # false positives: 0.5 + minimality / 2, set per case
@@ -94,6 +95,8 @@ class Validator:
 
 def outcome_of_verdict(verdict: dict[str, Any]) -> tuple[str, str]:
     """(outcome, detail) for a false positive answer that proposed exclusions."""
+    if "/exclusion.json: " in str(verdict.get("error", "")):
+        return "invalid", str(verdict["error"]).partition("/exclusion.json: ")[2]
     if verdict.get("error") and not verdict.get("steps"):
         return "bench_error", str(verdict["error"])
     steps: dict[str, dict[str, Any]] = verdict.get("steps", {})
