@@ -26,7 +26,7 @@ ADR 0009 requires training data to be synthetic, traced and accepted by the harn
 ### Splits
 
 - Whole applications belong to one split: training, validation or test. The test applications are used only for TamizBench.
-- Attack payloads and scanner paths for the bench are a separate list from the training ones.
+- Attack payloads and scanner paths of training, validation and the bench are three separate lists (see the addendum).
 - A training example whose rules, targets and path shape are those of a bench case is rejected.
 - Rule families are not held out: with real CRS traffic most clusters match several families at once, so holding one out would remove most of the data. Results per family are reported instead. This narrows ADR 0009, which asked for both.
 
@@ -38,3 +38,16 @@ ADR 0009 requires training data to be synthetic, traced and accepted by the harn
 ## Consequences
 
 The same seed, generator version and pins regenerate an example, and every label can be checked again. The traffic is only as varied as the templates, so the score on real cases of the bench and the private holdout is what tells whether it is realistic enough. The oracle writes uniform rationales; a teacher can vary them later under the rules of ADR 0009.
+
+## Addendum, 2026-12-24: attack variety
+
+The first model trained on dataset 0.1.0 (Granite 4.1 3B) got every sampled validation decision right, and then called attacks legitimate on TamizBench when one field of a normal request carried a payload of a kind it had not seen. The training attacks came from 24 payloads in 6 families, and validation used the same list, so validation measured memory.
+
+`tamizgen` 0.2.0 changes this:
+
+- Training has 13 kinds of attacks, among them template injection, Java expressions and lookups, server-side JavaScript, NoSQL, LDAP and header injection, with several times more payloads and scanner requests.
+- Validation has its own payloads and scanner paths. A test checks that the three lists share nothing and that no training payload is contained in a bench payload or the reverse.
+- In part of the attacks the payload follows the usual value of the field instead of replacing it.
+- Methods alone are not used as evidence of an attack: a PATCH or DELETE to an administration path can be legitimate.
+
+This change was prompted by results on TamizBench 0.2.0, so that version of the bench is no longer a blind test of later models for these families. Results say so, and the private holdout of real traffic is the independent check.

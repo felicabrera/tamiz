@@ -27,17 +27,31 @@ def test_every_split_has_applications() -> None:
     assert {split_of(a) for a in apps} == {"train", "val", "test"}
 
 
-def test_bench_and_training_attacks_are_disjoint() -> None:
-    train = {p for ps in attacks.PAYLOADS["train"].values() for p in ps}
-    test = {p for ps in attacks.PAYLOADS["test"].values() for p in ps}
-    assert not train & test
-    assert not set(attacks.SCANS["train"]) & set(attacks.SCANS["test"])
+def test_attacks_of_the_splits_are_disjoint() -> None:
+    assert set(attacks.PAYLOADS) == set(attacks.SCANS) == {"train", "val", "test"}
+    payloads = [p for fs in attacks.PAYLOADS.values() for ps in fs.values() for p in ps]
+    scans = [s for ss in attacks.SCANS.values() for s in ss]
+    assert len(payloads) == len(set(payloads))
+    assert len(scans) == len(set(scans))
+    bench = [p for ps in attacks.PAYLOADS["test"].values() for p in ps]
+    others = [p for k in ("train", "val") for ps in attacks.PAYLOADS[k].values() for p in ps]
+    assert not [p for p in others if any(p in b or b in p for b in bench)]
 
 
-def test_payloads_format() -> None:
+def test_fill_keeps_other_braces() -> None:
     for lists in attacks.PAYLOADS.values():
         for p in (p for ps in lists.values() for p in ps):
-            assert p.format(w="invoice", n=7)
+            got = attacks.fill(p, Random(1))
+            assert got
+            assert "{w}" not in got
+            assert "{n}" not in got
+    assert attacks.fill("{{1}}${x}", Random(1)) == "{{1}}${x}"
+
+
+def test_scans_keep_the_query_apart_from_the_path() -> None:
+    uris = {attacks.scan("help-desk", Random(i))[1].encode()["uri"] for i in range(400)}
+    assert any(u.startswith("/shell.php?cmd=id") for u in uris)
+    assert not any("%3F" in u for u in uris)
 
 
 def test_with_value_edits_one_field() -> None:
@@ -46,6 +60,7 @@ def test_with_value_edits_one_field() -> None:
     e = r.with_value(("body", "a", 1, "b"), "z")
     assert json.loads(e.encode()["body"]) == {"a": [{"b": "x"}, {"b": "z"}]}
     assert r.body["a"][1]["b"] == "y"
+    assert (r.value(("body", "a", 1, "b")), e.value(("body", "a", 1, "b"))) == ("y", "z")
 
 
 @pytest.mark.parametrize(

@@ -55,6 +55,16 @@ class Request:
         walk(self.body, ("body",))
         return out
 
+    def value(self, slot: Slot) -> str:
+        if slot[0] == "query":
+            return self.query[str(slot[1])]
+        if slot[0] == "cookie":
+            return self.cookies[str(slot[1])]
+        node = self.body
+        for part in slot[1:]:
+            node = node[part]
+        return str(node)
+
     def with_value(self, slot: Slot, value: str) -> Request:
         r = copy.deepcopy(self)
         if slot[0] == "query":

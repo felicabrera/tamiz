@@ -207,8 +207,12 @@ class Labeler:
             "lfi": "A field carries a path to a system file",
             "rfi": "A field points the server to a remote file or an internal address",
             "php": "A field carries PHP code or a PHP stream wrapper",
-            "ssti": "A field carries a template or lookup injection",
+            "ssti": "A field carries a template injection",
             "node": "A field carries a server-side JavaScript injection",
+            "java": "A field carries a Java expression or lookup injection",
+            "nosql": "A field carries a NoSQL operator injection",
+            "ldap": "A field carries an LDAP filter injection",
+            "crlf": "A field carries a header injection",
         }[family]
         where = next((str(m["target"]) for m in evidence if m.get("target")), "")
         answer: dict[str, Any] = {
